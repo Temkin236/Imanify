@@ -1,20 +1,4 @@
-export interface Verse {
-  id: number;
-  number: number;
-  arabic: string;
-  english: string;
-  amharic: string;
-  audioUrl?: string;
-}
-
-export interface Surah {
-  id: number;
-  name: string;
-  englishName: string;
-  versesCount: number;
-  revelationType: 'Meccan' | 'Medinan';
-  verses: Verse[];
-}
+export type Language = 'en' | 'am' | 'ar';
 
 export interface AzkarItem {
   id: number;
@@ -30,57 +14,27 @@ export interface AzkarItem {
   reward?: string;
 }
 
-export interface PrayerTime {
+export interface SurahInfo {
+  id: number;
   name: string;
-  time: string;
-  icon: string;
+  latin: string;
+  meaning: string;
+  type: string;
+  ayahs: number;
 }
 
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
+export interface VerseText {
+  surah: number;
+  ayah: number;
+  arabic: string;
+  english: string;
 }
 
-export interface UserProfile {
-  id: string;
-  email: string;
-  streak: number;
-  achievements: string[];
-  lastActiveDate: string;
-  createdAt: string;
-}
-
-export interface AchievementBadge {
-  id: string;
-  title: string;
-  title_am?: string;
-  description: string;
-  icon: string;
-  requiredDays: number;
-  unlockedAt?: string;
-}
-
-export type CalculationMethodId = 1 | 2 | 3 | 4 | 5;
-
-export interface PrayerCalculationMethod {
-  id: CalculationMethodId;
+export interface Place {
   name: string;
-  description: string;
-}
-
-export interface PrayerSettings {
-  city: string;
-  country: string;
-  method: CalculationMethodId;
-  notificationsEnabled: boolean;
-  latitude?: number;
-  longitude?: number;
-}
-
-export interface IslamicDate {
-  readable: string;
-  hijriDate: string;
-  day?: string;
-  month?: string;
-  year?: string;
+  latitude: number;
+  longitude: number;
+  /** IANA zone. Prayer times are always shown in the place's own time. */
+  timeZone: string;
+  source: 'default' | 'gps' | 'city' | 'manual';
 }
