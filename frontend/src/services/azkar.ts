@@ -1,6 +1,6 @@
 import { AZKAR } from '../data/azkarData';
 import { addDays, toKey, type DateKey } from '../lib/dates';
-import type { AzkarItem } from '../types';
+import type { AzkarItem, Language } from '../types';
 
 export interface AzkarProgress {
   date: DateKey;
@@ -10,6 +10,10 @@ export interface AzkarProgress {
 }
 
 export const emptyProgress = (): AzkarProgress => ({ date: toKey(new Date()), counts: {}, days: [] });
+
+export function azkarTitle(item: AzkarItem, language: Language): string {
+  return { en: item.title_en, am: item.title_am, ar: item.title_ar }[language];
+}
 
 /** Counters start again each day. The history of active days stays. */
 export function forToday(progress: AzkarProgress, today = toKey(new Date())): AzkarProgress {

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Check, ExternalLink, RotateCcw, Search, Volume2 } from 'lucide-react';
+import { BadgeCheck, Check, CircleAlert, ExternalLink, RotateCcw, Search, Volume2 } from 'lucide-react';
 import { Button, Choice, Empty, IconButton, PageHeader, Progress, useFeedback } from '../components/ui';
 import { useWorship } from '../context/WorshipContext';
 import { AZKAR } from '../data/azkarData';
 import azkarQuran from '../data/azkarQuran.json';
-import { CHECKED_AZKAR, readableAmharic } from '../data/azkarSources';
+import { AZKAR_SOURCES } from '../data/azkarSources';
 import { useI18n } from '../i18n';
 import { useRouter } from '../lib/router';
-import { categoryProgress, countOne, dayStreak, forToday, resetItems } from '../services/azkar';
-import type { AzkarItem, VerseText } from '../types';
+import { azkarTitle, categoryProgress, countOne, dayStreak, forToday, resetItems } from '../services/azkar';
+import type { AzkarItem, Language, VerseText } from '../types';
 
 const CATEGORIES: Array<AzkarItem['category']> = ['morning', 'evening', 'after_prayer', 'sleep', 'daily', 'protection', 'ramadan'];
 const QURAN_TEXT = azkarQuran as Record<string, VerseText[]>;
@@ -26,7 +26,7 @@ export default function AzkarPage() {
   const items = useMemo(() => {
     const text = query.trim().toLowerCase();
     if (!text) return AZKAR.filter((a) => a.category === category);
-    return AZKAR.filter((a) => [a.title_en, a.title_am, a.english, a.amharic, a.arabic, a.transliteration ?? '']
+    return AZKAR.filter((a) => [a.title_en, a.title_am, a.title_ar, a.english, a.amharic, a.arabic, a.transliteration ?? '']
       .some((value) => value.toLowerCase().includes(text)));
   }, [category, query]);
   const progress = categoryProgress(azkar, category);
@@ -64,7 +64,7 @@ export default function AzkarPage() {
           <Dhikr key={item.id} item={item} count={counts[item.id] ?? 0} language={language}
             onCount={() => setAzkar((p) => countOne(p, item))}
             onReset={async () => {
-              if (await confirm({ title: t('azkar.reset'), message: t('azkar.resetOne', { title: item.title_en }), action: t('azkar.reset') })) {
+              if (await confirm({ title: t('azkar.reset'), message: t('azkar.resetOne', { title: azkarTitle(item, language) }), action: t('azkar.reset') })) {
                 setAzkar((p) => resetItems(p, [item.id]));
               }
             }} />
@@ -76,13 +76,12 @@ export default function AzkarPage() {
 }
 
 function Dhikr({ item, count, language, onCount, onReset }: {
-  item: AzkarItem; count: number; language: string; onCount: () => void; onReset: () => void;
+  item: AzkarItem; count: number; language: Language; onCount: () => void; onReset: () => void;
 }) {
   const { t } = useI18n();
-  const checked = CHECKED_AZKAR[item.id];
+  const source = AZKAR_SOURCES[item.id];
+  const title = azkarTitle(item, language);
   const verses = QURAN_TEXT[item.id];
-  const amharic = readableAmharic(item.amharic);
-  const amharicTitle = readableAmharic(item.title_am);
   const done = count >= item.count;
   const canSpeak = 'speechSynthesis' in window;
 
@@ -101,7 +100,7 @@ function Dhikr({ item, count, language, onCount, onReset }: {
   return (
     <li id={`dhikr-${item.id}`} className={`card p-4 sm:p-5 ${done ? 'border-primary' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <h2 className="pt-2 font-bold">{language === 'am' && amharicTitle ? amharicTitle : item.title_en}</h2>
+        <h2 className="pt-2 font-bold">{title}</h2>
         {/* A synthetic voice must not read Quran, so passages link to the recitation instead. */}
         {canSpeak && !verses && <IconButton label={t('azkar.speak')} icon={Volume2} onClick={speak} />}
       </div>
@@ -109,23 +108,26 @@ function Dhikr({ item, count, language, onCount, onReset }: {
         ? <p lang="ar" className="quran-text mt-2 text-2xl">{verses.map((v) => v.arabic).join(' ۝ ')}</p>
         : <p lang="ar" dir="rtl" className="mt-2 font-arabic text-2xl leading-loose">{item.arabic}</p>}
       {item.transliteration && !verses && <p dir="ltr" className="mt-3 text-sm text-gold italic">{item.transliteration}</p>}
-      {language === 'am' && amharic
-        ? <p lang="am" className="mt-3">{amharic}</p>
-        : <p lang="en" dir="ltr" className="mt-3">{verses ? verses.map((v) => v.english).join(' ') : item.english}</p>}
-      {language === 'am' && !amharic && <p className="mt-2 text-sm text-warning">{t('azkar.amharicReview')}</p>}
-      {checked && item.reward && <p lang="en" dir="ltr" className="mt-3 text-sm text-success">{item.reward}</p>}
+      {language === 'en' && <p lang="en" dir="ltr" className="mt-3">{verses ? verses.map((v) => v.english).join(' ') : item.english}</p>}
+      {language === 'am' && <p lang="am" className="mt-3">{verses ? verses.map((v) => v.amharic).join(' ') : item.amharic}</p>}
+      {language === 'am' && !verses && <p className="mt-2 text-sm text-muted">{t('common.draftTranslation')}</p>}
+      {language === 'en' && source.reward && <p lang="en" dir="ltr" className="mt-3 text-sm text-success">{source.reward}</p>}
 
       <div className="mt-4 text-sm">
-        {checked ? (
-          <a href={checked.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-aurora">
-            <BadgeCheck size={16} aria-hidden />{checked.reference} · {checked.grade}<ExternalLink size={14} aria-hidden />
+        {source.status !== 'verified' && (
+          <p className="flex items-start gap-1.5 text-warning"><CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />{t(`azkar.${source.status}`)}</p>
+        )}
+        {source.url && (
+          <a href={source.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-aurora">
+            {source.status === 'verified' && <BadgeCheck size={16} aria-hidden />}
+            <bdi>{source.reference}{source.grade && ` · ${source.grade}`}</bdi><ExternalLink size={14} aria-hidden />
           </a>
-        ) : <p className="text-muted">{t('azkar.listed', { source: item.reference ?? '—' })}</p>}
+        )}
       </div>
 
       <div className="mt-2 flex items-center gap-2">
         <Button onClick={tap} disabled={done} variant={done ? 'secondary' : 'primary'} className="min-h-14 flex-1 text-lg disabled:opacity-100"
-          aria-label={t('azkar.countLabel', { title: item.title_en, count, total: item.count })}>
+          aria-label={t('azkar.countLabel', { title, count, total: item.count })}>
           {done ? <><Check size={20} aria-hidden />{t('azkar.done')}</> : <span className="tabular" dir="ltr">{count} / {item.count}</span>}
         </Button>
         <IconButton label={t('azkar.reset')} icon={RotateCcw} disabled={count === 0} onClick={onReset} className="size-14" />

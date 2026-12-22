@@ -147,7 +147,7 @@ function ContinueReading() {
 }
 
 function DailyWords() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { user } = useAuth();
   const { schedule: { todayKey } } = useWorship();
   const day = Math.floor(fromKey(todayKey).getTime() / 86_400_000);
@@ -160,11 +160,13 @@ function DailyWords() {
         <Link to="quran" params={{ surah: verse.surah, ayah: verse.ayah }} className="inline-flex min-h-11 items-center font-semibold text-aurora">{surahInfo(verse.surah).latin} {verse.surah}:{verse.ayah}</Link>
       }>
         <p lang="ar" className="quran-text text-2xl">{verse.arabic}</p>
-        <p lang="en" dir="ltr" className="mt-3">{verse.english}</p>
+        {language !== 'ar' && <p lang={language} className="mt-3">{language === 'am' ? verse.amharic : verse.english}</p>}
       </Section>
       <div className="space-y-4">
         <Section title={t('home.hadith')} action={<span className="text-sm font-semibold text-gold">{hadith.grade}</span>}>
-          <p lang="en" dir="ltr">{hadith.english}</p>
+          <p lang="ar" dir="rtl" className="font-arabic text-xl leading-loose">{hadith.arabic}</p>
+          {language !== 'ar' && <p lang={language} className="mt-3">{language === 'am' ? hadith.amharic : hadith.english}</p>}
+          {language === 'am' && <p className="mt-2 text-sm text-muted">{t('common.draftTranslation')}</p>}
           <p className="mt-2 text-sm text-muted">
             {hadith.narrator} ·{' '}
             <a href={hadith.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-aurora">{hadith.source}<ExternalLink size={14} aria-hidden /></a>

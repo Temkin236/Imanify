@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Markdown } from '../components/chat/Markdown';
 import { AZKAR } from '../data/azkarData';
-import { CHECKED_AZKAR } from '../data/azkarSources';
+import azkarQuran from '../data/azkarQuran.json';
+import { AZKAR_SOURCES } from '../data/azkarSources';
+import tracker from '../../../docs/AZKAR_VERIFICATION.md?raw';
 import dailyHadith from '../data/dailyHadith.json';
 import dailyVerses from '../data/dailyVerses.json';
 import { JUZ_STARTS } from '../data/juz';
@@ -67,8 +69,8 @@ describe('Quran data', () => {
   });
 
   it('gives daily content a source', () => {
-    expect(dailyVerses.every((v) => isAyah(v.surah, v.ayah) && v.arabic && v.english)).toBe(true);
-    expect(dailyHadith.every((h) => h.url.startsWith('https://sunnah.com/') && h.grade)).toBe(true);
+    expect(dailyVerses.every((v) => isAyah(v.surah, v.ayah) && v.arabic && v.english && v.amharic)).toBe(true);
+    expect(dailyHadith.every((h) => h.url.startsWith('https://sunnah.com/') && h.grade && h.arabic && h.amharic)).toBe(true);
   });
 });
 
@@ -78,13 +80,32 @@ describe('azkar data', () => {
     expect(AZKAR.every((a) => Number.isInteger(a.count) && a.count > 0)).toBe(true);
   });
 
-  it('only marks entries that exist as checked, each with a link and grade', () => {
-    const ids = new Set(AZKAR.map((a) => a.id));
-    for (const [id, source] of Object.entries(CHECKED_AZKAR)) {
-      expect(ids.has(Number(id))).toBe(true);
-      expect(source.url).toMatch(/^https:\/\//);
-      expect(source.grade).toBeTruthy();
+  it('states a source status for every entry, with a link and grade for each verified one', () => {
+    expect(Object.keys(AZKAR_SOURCES).map(Number)).toEqual(AZKAR.map((a) => a.id));
+    for (const source of Object.values(AZKAR_SOURCES)) {
+      if (source.url) expect(source.url).toMatch(/^https:\/\/sunnah\.com\//);
+      if (source.status === 'verified') expect(source.url && source.grade).toBeTruthy();
+      // A promise of reward must never stand next to a weak or missing source.
+      else expect(source.reward).toBeUndefined();
     }
+  });
+
+  it('has undamaged Arabic, Amharic and titles', () => {
+    const arabic = /^[\u0600-\u06ff\s0-9—()،.]+$/;
+    const amharic = /^[\u1200-\u139f\s0-9،!()«»…ﷺ።፣፤፦-]*$/;
+    for (const a of AZKAR) {
+      expect(a.arabic, `${a.id}`).toMatch(arabic);
+      expect(a.title_ar, `${a.id}`).toMatch(arabic);
+      expect(a.title_am, `${a.id}`).toMatch(amharic);
+      expect(a.amharic, `${a.id}`).toMatch(amharic);
+      expect(Boolean(a.amharic), `${a.id}`).toBe(!(a.id in azkarQuran));
+    }
+  });
+
+  it('agrees with the tracker in docs/AZKAR_VERIFICATION.md', () => {
+    const rows = [...tracker.matchAll(/^\| (\d+) \| .*? \| (Verified|Needs source verification) \|/gm)];
+    expect(rows.map((row) => [Number(row[1]), row[2] === 'Verified']))
+      .toEqual(AZKAR.map((a) => [a.id, AZKAR_SOURCES[a.id].status === 'verified']));
   });
 });
 

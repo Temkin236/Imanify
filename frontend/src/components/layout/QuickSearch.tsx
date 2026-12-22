@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, HandHeart, Search } from 'lucide-react';
 import { AZKAR } from '../../data/azkarData';
+import { azkarTitle } from '../../services/azkar';
 import { useI18n } from '../../i18n';
 import { useRouter, type Params, type Tab } from '../../lib/router';
 import { isAyah, searchSurahs, surahInfo } from '../../services/quran';
@@ -45,9 +46,9 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
         params: { surah: surah.id }
       });
     }
-    for (const dhikr of AZKAR.filter((a) => a.title_en.toLowerCase().includes(text) || a.title_am.includes(text)).slice(0, 5)) {
+    for (const dhikr of AZKAR.filter((a) => a.title_en.toLowerCase().includes(text) || a.title_am.includes(text) || a.title_ar.includes(text)).slice(0, 5)) {
       found.push({
-        key: `z${dhikr.id}`, label: language === 'am' ? dhikr.title_am : dhikr.title_en, hint: t('nav.azkar'),
+        key: `z${dhikr.id}`, label: azkarTitle(dhikr, language), hint: t('nav.azkar'),
         icon: HandHeart, tab: 'azkar', params: { category: dhikr.category, dhikr: dhikr.id }
       });
     }

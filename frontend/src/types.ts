@@ -5,13 +5,13 @@ export interface AzkarItem {
   category: 'morning' | 'evening' | 'after_prayer' | 'sleep' | 'ramadan' | 'daily' | 'protection';
   title_en: string;
   title_am: string;
+  title_ar: string;
   arabic: string;
   transliteration?: string;
   english: string;
+  /** Empty for Quran passages, which use a published translation instead. */
   amharic: string;
   count: number;
-  reference?: string;
-  reward?: string;
 }
 
 export interface SurahInfo {
@@ -28,6 +28,7 @@ export interface VerseText {
   ayah: number;
   arabic: string;
   english: string;
+  amharic: string;
 }
 
 export interface Place {
