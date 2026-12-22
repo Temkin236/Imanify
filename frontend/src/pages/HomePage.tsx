@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  BookOpen, CalendarDays, CloudSun, Compass, ExternalLink, HandHeart, Headphones, MessageCircle, Moon, MoonStar, Sunrise,
+  BookOpen, CalendarDays, Clock, CloudSun, Compass, ExternalLink, HandHeart, Headphones, MessageCircle, Moon, MoonStar, Sunrise,
   type LucideIcon
 } from 'lucide-react';
 import { DayArc } from '../components/DayArc';
+import { FastToday } from '../components/FastToday';
 import { InstallCard } from '../components/InstallCard';
 import { PlaceBar } from '../components/PlaceBar';
 import { PrayerList } from '../components/PrayerList';
@@ -30,6 +31,7 @@ const ACTIONS: Array<{ label: MessageKey; icon: LucideIcon; tab: Tab; params?: P
   { label: 'action.listen', icon: Headphones, tab: 'quran', params: { surah: 1, play: 1 } },
   { label: 'action.morning', icon: Sunrise, tab: 'azkar', params: { category: 'morning' } },
   { label: 'action.evening', icon: Moon, tab: 'azkar', params: { category: 'evening' } },
+  { label: 'home.prayerTimes', icon: Clock, tab: 'prayer' },
   { label: 'action.qibla', icon: Compass, tab: 'prayer', params: { view: 'qibla' } },
   { label: 'action.ask', icon: MessageCircle, tab: 'chat' },
   { label: 'nav.ramadan', icon: MoonStar, tab: 'ramadan' },
@@ -103,6 +105,7 @@ function Today() {
   const { t } = useI18n();
   const { profile } = useAuth();
   const { schedule, prayers, prayersFailed, azkar } = useWorship();
+  const { prefs: { ramadanTools } } = usePreferences();
   const record = prayers[schedule.todayKey];
   const prayed = PRAYERS.filter((p) => record?.[p]).length;
   const morning = categoryProgress(azkar, 'morning');
@@ -121,6 +124,7 @@ function Today() {
             <Progress value={row.value} max={row.max} label={row.label} />
           </div>
         ))}
+        {ramadanTools && <FastToday />}
         <dl className="grid grid-cols-2 gap-3 border-t border-line pt-4">
           <div><dt className="text-sm text-muted">{t('home.appStreak')}</dt><dd className="text-xl font-bold">{profile ? t('common.days', { count: profile.streak }) : '…'}</dd></div>
           <div><dt className="text-sm text-muted">{t('home.azkarStreak')}</dt><dd className="text-xl font-bold">{t('common.days', { count: dayStreak(azkar.days) })}</dd></div>
@@ -244,7 +248,7 @@ export default function HomePage() {
     <div className="space-y-4">
       <Hero />
       <InstallCard />
-      <nav aria-label={t('home.quick')} className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <nav aria-label={t('home.quick')} className="grid grid-cols-3 gap-2 lg:grid-cols-9">
         {actions.map((action) => (
           <Link key={action.label} to={action.tab} params={action.params}
             className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-2 text-center text-sm font-semibold transition hover:border-aurora">

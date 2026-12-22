@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { takeEmailLink, type EmailLink } from '../lib/emailLink';
 import { listKeys, removeKey, useStored, writeJSON, userKey } from '../lib/storage';
 import { api, ApiError, clearSession, saveSession, SESSION_KEY, type Profile, type Session } from '../services/api';
 
@@ -10,19 +11,31 @@ interface AuthValue {
   profileFailed: boolean;
   reloadProfile: () => void;
   logout: () => Promise<void>;
+  /** Also ends the sessions on other devices. Fails when the server cannot be reached. */
+  logoutEverywhere: () => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<void>;
+  /** Deletes the account on the server, then everything kept for it on this device. */
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 interface SessionValue {
   user: Session['user'] | null;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<SignUpResult>;
+  /** Set when the app was opened from a link in an email. */
+  emailLink: EmailLink | null;
+  closeEmailLink: () => void;
+  resetPassword: (password: string) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
 const AuthContext = createContext<AuthValue | null>(null);
 
 /** Copies of server data. They are removed when the person signs out. */
-const SERVER_COPIES = ['bookmarks', 'prayers', 'profile'];
+const SERVER_COPIES = ['bookmarks', 'prayers', 'profile', 'synced'];
+
+/** Read when the app starts, so the tokens leave the address bar before anything else runs. */
+const openedFrom = takeEmailLink();
 
 /** Data from before accounts had separate storage goes to the first person to sign in here. */
 function adoptOldData(userId: string): void {
@@ -45,6 +58,8 @@ function adoptOldData(userId: string): void {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session] = useStored<Session | null>(SESSION_KEY, null);
   const user = session?.user ?? null;
+  const [emailLink, setEmailLink] = useState(openedFrom);
+  const closeEmailLink = useCallback(() => setEmailLink(null), []);
 
   const login = useCallback(async (email: string, password: string) => {
     const next = await api.login({ email, password });
@@ -60,8 +75,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return 'signed-in';
   }, []);
 
+  const resetPassword = useCallback(async (password: string) => {
+    if (emailLink?.kind !== 'reset') return;
+    saveSession(await api.resetPassword(emailLink, password));
+    setEmailLink(null);
+  }, [emailLink]);
+
   // The token inside the session changes when it is refreshed. The person does not.
-  const value = useMemo(() => ({ user, login, register }), [user?.id, user?.email, login, register]);
+  const value = useMemo(
+    () => ({ user, login, register, emailLink, closeEmailLink, resetPassword }),
+    [user?.id, user?.email, login, register, emailLink, closeEmailLink, resetPassword]
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
@@ -83,17 +107,36 @@ export function AuthProvider({ user, children }: { user: Session['user']; childr
     return () => { active = false; };
   }, [user.id, attempt, setProfile]);
 
-  const logout = useCallback(async () => {
-    const remote = api.logout();
+  const forget = useCallback(() => {
     for (const name of SERVER_COPIES) removeKey(userKey(user.id, name));
     clearSession();
+  }, [user.id]);
+
+  const logout = useCallback(async () => {
+    const remote = api.logout();
+    forget();
     await remote;
+  }, [forget]);
+
+  const logoutEverywhere = useCallback(async () => {
+    await api.logoutEverywhere();
+    forget();
+  }, [forget]);
+
+  const changePassword = useCallback(async (current: string, next: string) => {
+    saveSession(await api.changePassword(current, next));
+  }, []);
+
+  const deleteAccount = useCallback(async (password: string) => {
+    await api.deleteAccount(password);
+    listKeys(userKey(user.id, '')).forEach(removeKey);
+    clearSession();
   }, [user.id]);
 
   const reloadProfile = useCallback(() => setAttempt((n) => n + 1), []);
   const value = useMemo(
-    () => ({ user, profile, profileFailed, reloadProfile, logout }),
-    [user, profile, profileFailed, reloadProfile, logout]
+    () => ({ user, profile, profileFailed, reloadProfile, logout, logoutEverywhere, changePassword, deleteAccount }),
+    [user, profile, profileFailed, reloadProfile, logout, logoutEverywhere, changePassword, deleteAccount]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

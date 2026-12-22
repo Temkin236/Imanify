@@ -4,7 +4,7 @@ import { Markdown } from '../components/chat/Markdown';
 import { AZKAR } from '../data/azkarData';
 import azkarQuran from '../data/azkarQuran.json';
 import { AZKAR_SOURCES } from '../data/azkarSources';
-import tracker from '../../../docs/AZKAR_VERIFICATION.md?raw';
+import { readFileSync } from 'node:fs';
 import dailyHadith from '../data/dailyHadith.json';
 import dailyVerses from '../data/dailyVerses.json';
 import { JUZ_STARTS } from '../data/juz';
@@ -13,6 +13,9 @@ import { ar } from '../i18n/ar';
 import { en } from '../i18n/en';
 import { hrefFor, parseRoute } from '../lib/router';
 import { isAyah, searchSurahs, splitOpening, SURAHS } from '../services/quran';
+
+// Vitest runs in the frontend folder.
+const tracker = readFileSync('../docs/AZKAR_VERIFICATION.md', 'utf8');
 
 describe('translations', () => {
   const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();

@@ -1,6 +1,6 @@
 import type { DateKey } from '../../lib/dates';
 import type { Prayer } from '../prayerTimes';
-import { apiRequest, publicRequest, readSession, type Session } from './client';
+import { apiRequest, apiStream, publicRequest, readSession, type Session } from './client';
 import { API_BASE_URL } from '../../config';
 
 export { ApiError, clearSession, readSession, saveSession, SESSION_KEY, type Session } from './client';
@@ -34,10 +34,19 @@ export interface Reference {
 }
 
 export interface ChatAnswer {
-  response: string;
   provider: string;
+  /** The first choice of provider failed, so another one answered. */
+  fallback: boolean;
+  /** The provider stopped at its length limit. */
+  cutShort: boolean;
   sources: { quran: Reference[]; hadith: Reference[] };
   unverifiedCitations: string[];
+}
+
+/** The part of the device's state that follows the account to other devices. */
+export interface AccountState {
+  quranProgress: { surah: number; ayah: number; at: string } | null;
+  settings: Record<string, unknown> | null;
 }
 
 export interface ConversationSummary {
@@ -53,6 +62,14 @@ export const api = {
   login: (credentials: Credentials) => publicRequest<Session>('/auth/login', clean(credentials)),
   register: (credentials: Credentials) =>
     publicRequest<Session | { requiresEmailConfirmation: true }>('/auth/register', clean(credentials)),
+  /** The server gives the same answer whether or not the address has an account. */
+  forgotPassword: (email: string) => publicRequest<unknown>('/auth/forgot-password', { email: email.trim().toLowerCase() }),
+  resetPassword: (link: { accessToken: string; refreshToken: string }, password: string) =>
+    publicRequest<Session>('/auth/reset-password', { ...link, password }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiRequest<Session>('/auth/change-password', 'POST', { currentPassword, newPassword }),
+  logoutEverywhere: () => apiRequest<unknown>('/auth/logout', 'POST', { everywhere: true }),
+  deleteAccount: (password: string) => apiRequest<unknown>('/auth/account', 'DELETE', { password }),
   /** Best effort. The device is signed out whether or not the server can be reached. */
   logout: async () => {
     const token = readSession()?.token;
@@ -65,6 +82,10 @@ export const api = {
   profile: () => apiRequest<Profile>('/user/profile'),
   recordActivity: () => apiRequest<{ streak: number; achievements: string[] }>('/user/activity', 'POST'),
 
+  state: () => apiRequest<AccountState>('/user/state'),
+  saveState: (change: Partial<AccountState>) => apiRequest<unknown>('/user/state', 'PUT', change),
+  exportData: () => apiRequest<Record<string, unknown>>('/user/export'),
+
   prayers: (from: DateKey, to: DateKey) => apiRequest<PrayerRecord[]>(`/user/prayers?from=${from}&to=${to}`),
   savePrayers: ({ date, ...flags }: PrayerRecord) => apiRequest<PrayerRecord>(`/user/prayers/${date}`, 'PUT', flags),
 
@@ -74,8 +95,8 @@ export const api = {
   deleteBookmark: (surah: number, ayah: number) =>
     apiRequest<{ deleted: boolean }>(`/user/bookmarks/${surah}/${ayah}`, 'DELETE'),
 
-  ask: (conversationId: string, message: string) =>
-    apiRequest<ChatAnswer>('/chat/send', 'POST', { conversationId, message, mode: 'islamic' }),
+  ask: (conversationId: string, message: string, onText: (text: string) => void, signal: AbortSignal) =>
+    apiStream<ChatAnswer>('/chat/stream', { conversationId, message, mode: 'islamic' }, onText, signal),
   conversations: () => apiRequest<ConversationSummary[]>('/chat/conversations'),
   messages: (id: string) =>
     apiRequest<{ messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string; createdAt: string }> }>(

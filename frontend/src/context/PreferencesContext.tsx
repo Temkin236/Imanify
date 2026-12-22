@@ -35,6 +35,8 @@ interface PreferencesValue {
   update: (change: Partial<Preferences>) => void;
   theme: Theme;
   toggleTheme: () => void;
+  /** Takes over the settings that came with the account. */
+  applyShared: (settings: Record<string, unknown>) => void;
 }
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
@@ -46,6 +48,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((change: Partial<Preferences>) => { save((current) => ({ ...current, ...change })); }, [save]);
   const toggleTheme = useCallback(() => { setTheme((t) => (t === 'dark' ? 'light' : 'dark')); }, [setTheme]);
+
+  const applyShared = useCallback(({ theme: nextTheme, ...rest }: Record<string, unknown>) => {
+    if (nextTheme) setTheme(nextTheme as Theme);
+    update(rest as Partial<Preferences>);
+  }, [setTheme, update]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -60,7 +67,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     root.toggleAttribute('data-reduce-motion', prefs.reduceMotion);
   }, [prefs.language, prefs.textScale, prefs.reduceMotion]);
 
-  const value = useMemo(() => ({ prefs, update, theme, toggleTheme }), [prefs, update, theme, toggleTheme]);
+  const value = useMemo(() => ({ prefs, update, theme, toggleTheme, applyShared }), [prefs, update, theme, toggleTheme, applyShared]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 

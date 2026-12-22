@@ -2,10 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 /** Screens live at `/?tab=quran&surah=2`, so old links and app shortcuts keep working. */
 export const TABS = [
-  'home', 'quran', 'azkar', 'prayer', 'chat', 'ramadan', 'calendar', 'profile', 'settings', 'about', 'login', 'register'
+  'home', 'quran', 'azkar', 'prayer', 'chat', 'ramadan', 'calendar', 'profile', 'settings', 'about', 'login', 'register', 'forgot', 'reset'
 ] as const;
 export type Tab = (typeof TABS)[number];
 export type Params = Record<string, string | number>;
+
+/** The screens for someone who is not signed in. */
+export const AUTH_TABS = ['login', 'register', 'forgot', 'reset'] as const;
+export type AuthTab = (typeof AUTH_TABS)[number];
+export const isAuthTab = (tab: Tab): tab is AuthTab => (AUTH_TABS as readonly Tab[]).includes(tab);
 
 interface Route {
   tab: Tab;

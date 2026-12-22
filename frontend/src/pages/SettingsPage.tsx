@@ -1,4 +1,5 @@
-import { LogOut, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { AccountSettings } from '../components/AccountSettings';
 import { InstallButton } from '../components/InstallButton';
 import { PlaceBar } from '../components/PlaceBar';
 import { PrayerMethod } from '../components/PrayerMethod';
@@ -13,11 +14,11 @@ import { LANGUAGES } from '../i18n/languages';
 import { listKeys, removeKey, userKey } from '../lib/storage';
 import { formatHijri, toHijri } from '../services/hijri';
 
-const LOCAL_DATA = ['azkar', 'ramadan', 'notes', 'reflections', 'lastRead', 'conversation'];
+const LOCAL_DATA = ['azkar', 'ramadan', 'charity', 'currency', 'notes', 'reflections', 'lastRead', 'conversation'];
 
 export default function SettingsPage() {
   const { t, language } = useI18n();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { prefs, update, theme, toggleTheme } = usePreferences();
   const { schedule } = useWorship();
   const { toast, confirm } = useFeedback();
@@ -73,15 +74,14 @@ export default function SettingsPage() {
           <div className="border-t border-line pt-4">{state === 'installed' ? <p className="text-success">{t('install.isInstalled')}</p> : <InstallButton />}</div>
         </Section>
 
-        <Section title={t('settings.privacy')} className="lg:col-span-2">
+        <AccountSettings />
+
+        <Section title={t('settings.privacy')}>
           <ul className="list-disc space-y-2 ps-5">
             <li>{t('privacy.account')}</li><li>{t('privacy.device')}</li><li>{t('privacy.place')}</li><li>{t('privacy.ai')}</li>
           </ul>
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+          <div className="mt-4 border-t border-line pt-4">
             <Button variant="danger" onClick={() => void clearDevice()}><Trash2 size={18} aria-hidden />{t('settings.clear')}</Button>
-            <Button variant="secondary" onClick={async () => {
-              if (await confirm({ title: t('auth.logout'), message: t('auth.logoutConfirm'), action: t('auth.logout') })) await logout();
-            }}><LogOut size={18} aria-hidden />{t('auth.logout')}</Button>
           </div>
         </Section>
       </div>

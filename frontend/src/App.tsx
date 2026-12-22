@@ -7,10 +7,10 @@ import { AuthProvider, SessionProvider, useSession } from './context/AuthContext
 import { PreferencesProvider } from './context/PreferencesContext';
 import { WorshipProvider } from './context/WorshipContext';
 import { I18nProvider, useI18n } from './i18n';
-import { RouterProvider, useRouter, type Tab } from './lib/router';
+import { isAuthTab, RouterProvider, useRouter, type AuthTab, type Tab } from './lib/router';
 import { AuthPage } from './pages/AuthPage';
 
-type Screen = Exclude<Tab, 'login' | 'register'>;
+type Screen = Exclude<Tab, AuthTab>;
 
 const SCREENS: Record<Screen, ComponentType> = {
   home: lazy(() => import('./pages/HomePage')),
@@ -37,18 +37,19 @@ function ScreenError() {
 
 function Screens() {
   const { t } = useI18n();
-  const { user } = useSession();
+  const { user, emailLink } = useSession();
   const { tab, navigate } = useRouter();
-  const isAuthTab = tab === 'login' || tab === 'register';
+  // The reset form comes first, even for someone who is still signed in on this device.
+  const showAuth = !user || emailLink?.kind === 'reset';
 
   useEffect(() => {
-    if (user && isAuthTab) navigate('home', {}, { replace: true });
-    if (!user) document.title = `${t(tab === 'register' ? 'auth.register' : 'auth.login')} · Imanify`;
-  }, [user, isAuthTab, tab, navigate, t]);
+    if (!showAuth && isAuthTab(tab)) navigate('home', {}, { replace: true });
+    if (showAuth) document.title = `${t(emailLink?.kind === 'reset' ? 'auth.resetTitle' : tab === 'register' ? 'auth.register' : 'auth.login')} · Imanify`;
+  }, [showAuth, emailLink, tab, navigate, t]);
 
   // The address stays as it was, so a shared link opens the right screen after sign-in.
-  if (!user) return <AuthPage />;
-  const Screen = SCREENS[isAuthTab ? 'home' : tab];
+  if (showAuth) return <AuthPage />;
+  const Screen = SCREENS[isAuthTab(tab) ? 'home' : tab];
   return (
     <AuthProvider key={user.id} user={user}>
       <WorshipProvider>
