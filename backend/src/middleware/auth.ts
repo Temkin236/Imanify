@@ -1,88 +1,42 @@
-import { Response, NextFunction } from 'express';
-import { CustomRequest, ApiResponse } from '../types.js';
-import { getSupabaseClient } from '../services/supabaseClient.js';
-import {
-  verifyToken as verifyLegacyToken,
-  isTokenRevoked
-} from '../controllers/authController.js';
+import { NextFunction, Response } from 'express';
+import { createAuthClient } from '../services/supabaseClient.js';
+import { getLocalSession, isTokenRevoked } from '../services/sessionTokens.js';
+import { CustomRequest } from '../types.js';
+import { AppError } from '../utils/errors.js';
 
-export async function requireAuth(
-  req: CustomRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const authHeader = req.headers.authorization;
+export function readBearerToken(req: CustomRequest): string | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  return header.slice(7).trim() || null;
+}
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: Missing or invalid authorization header',
-      timestamp: new Date().toISOString()
-    } as ApiResponse<never>);
-    return;
-  }
+/** Sets req.user from a verified token. Identity is never read from the request body. */
+export async function requireAuth(req: CustomRequest, _res: Response, next: NextFunction): Promise<void> {
+  const token = readBearerToken(req);
+  if (!token) return next(new AppError('Unauthorized: Missing or invalid authorization header', 401));
+  if (isTokenRevoked(token)) return next(new AppError('Unauthorized: Session has been logged out', 401));
 
-  const token = authHeader.substring(7).trim();
+  const supabase = createAuthClient();
+  let user: { id: string; email: string } | null = null;
 
-  if (!token) {
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: Empty token provided',
-      timestamp: new Date().toISOString()
-    } as ApiResponse<never>);
-    return;
-  }
-
-  // Reject revoked sessions immediately
-  if (isTokenRevoked(token)) {
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: Session has been logged out',
-      timestamp: new Date().toISOString()
-    } as ApiResponse<never>);
-    return;
-  }
-
-  try {
-    const supabase = getSupabaseClient();
-
-    if (supabase) {
+  if (supabase) {
+    try {
       const { data, error } = await supabase.auth.getUser(token);
-
-      if (!error && data?.user) {
-        req.user = {
-          id: data.user.id,
-          email: data.user.email || ''
-        };
-        req.userId = data.user.id;
-        return next();
+      if (data?.user) {
+        user = { id: data.user.id, email: data.user.email ?? '' };
+      } else if (error && (error.status === undefined || error.status === 0 || error.status >= 500)) {
+        // An outage is not a bad token. A 401 here would sign the user out.
+        return next(new AppError('Authentication service temporarily unavailable', 503));
       }
+    } catch {
+      return next(new AppError('Authentication service temporarily unavailable', 503));
     }
-
-    // Check legacy / dev token fallback ONLY in development / test environments
-    if (process.env.NODE_ENV !== 'production') {
-      const legacyEmail = verifyLegacyToken(token);
-      if (legacyEmail) {
-        req.user = {
-          id: legacyEmail,
-          email: legacyEmail
-        };
-        req.userId = legacyEmail;
-        return next();
-      }
-    }
-
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: Invalid or expired authentication token',
-      timestamp: new Date().toISOString()
-    } as ApiResponse<never>);
-  } catch (error) {
-    console.error('[AuthMiddleware] Verification error:', error);
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: Token verification failed',
-      timestamp: new Date().toISOString()
-    } as ApiResponse<never>);
+  } else {
+    user = getLocalSession(token);
   }
+
+  if (!user) return next(new AppError('Unauthorized: Invalid or expired authentication token', 401));
+  req.user = user;
+  req.accessToken = token;
+  next();
 }

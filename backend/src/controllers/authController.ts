@@ -1,304 +1,140 @@
-import { Response } from 'express';
-import { CustomRequest, ApiResponse } from '../types.js';
-import { getUser, createUser, userExists, reloadDatabase } from '../services/database.js';
-import { getSupabaseClient } from '../services/supabaseClient.js';
+import type { Session } from '@supabase/supabase-js';
+import { NextFunction, Response } from 'express';
+import { readBearerToken } from '../middleware/auth.js';
+import { createUser, getUser, userExists, verifyPassword } from '../services/database.js';
+import { createLocalSession, revokeToken } from '../services/sessionTokens.js';
+import { createAuthClient } from '../services/supabaseClient.js';
+import { CustomRequest } from '../types.js';
+import { AppError } from '../utils/errors.js';
 
-// In-memory token fallback for mock/test environments
-const tokenToEmailMap = new Map<string, string>();
-const revokedTokens = new Set<string>();
+const MIN_PASSWORD_LENGTH = 8;
 
-export function isTokenRevoked(token: string): boolean {
-  return revokedTokens.has(token);
+function readCredentials(req: CustomRequest): { email: string; password: string } {
+  const { email, password } = (req.body ?? {}) as { email?: unknown; password?: unknown };
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+    throw new AppError('Email and password are required', 400);
+  }
+  return { email: email.trim().toLowerCase(), password };
 }
 
-export function revokeToken(token: string): void {
-  revokedTokens.add(token);
-}
-
-function generateLocalToken(email: string): string {
-  const token = `token_${Buffer.from(email).toString('base64').substring(0, 8)}_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
-  tokenToEmailMap.set(token, email);
-  return token;
-}
-
-export async function login(req: CustomRequest, res: Response): Promise<void> {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      res.status(400).json({
-        success: false,
-        error: 'Email and password are required'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const supabase = getSupabaseClient();
-
-    // 1. Try Supabase Auth if configured
-    if (supabase) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password: String(password)
-        });
-
-        if (!error && data?.session && data?.user) {
-          console.log('[Auth] Supabase login successful for:', normalizedEmail);
-
-          // Ensure local / database profile exists
-          let user = getUser(normalizedEmail);
-          if (!user) {
-            user = createUser(normalizedEmail, '[managed_by_supabase]');
-          }
-
-          res.json({
-            success: true,
-            data: {
-              token: data.session.access_token,
-              user: {
-                id: data.user.id,
-                email: normalizedEmail,
-                streak: user.streak,
-                achievements: user.achievements,
-                lastActiveDate: user.lastActiveDate
-              }
-            },
-            timestamp: new Date().toISOString()
-          } as ApiResponse<any>);
-          return;
-        }
-
-        if (error) {
-          if (error.message.includes('Invalid login credentials')) {
-            res.status(401).json({
-              success: false,
-              error: 'Invalid email or password'
-            } as ApiResponse<never>);
-            return;
-          }
-          if (process.env.NODE_ENV === 'production') {
-            res.status(401).json({
-              success: false,
-              error: error.message || 'Invalid email or password'
-            } as ApiResponse<never>);
-            return;
-          }
-        }
-      } catch (sbErr) {
-        if (process.env.NODE_ENV === 'production') {
-          res.status(503).json({
-            success: false,
-            error: 'Authentication service temporarily unavailable'
-          } as ApiResponse<never>);
-          return;
-        }
-        console.warn('[Auth] Supabase signIn exception, falling back to local verification:', sbErr);
-      }
-    }
-
-    // In production, NEVER silently fall back to local JSON or plaintext authentication
-    if (process.env.NODE_ENV === 'production') {
-      res.status(401).json({
-        success: false,
-        error: 'Invalid email or password'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    // 2. Fallback verification for test / offline development
-    reloadDatabase();
-    const user = getUser(normalizedEmail);
-
-    if (!user || user.password !== password) {
-      res.status(401).json({
-        success: false,
-        error: 'Invalid email or password'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    const token = generateLocalToken(normalizedEmail);
-
-    res.json({
-      success: true,
-      data: {
-        token,
-        user: {
-          email: user.email,
-          streak: user.streak,
-          achievements: user.achievements,
-          lastActiveDate: user.lastActiveDate
-        }
-      },
-      timestamp: new Date().toISOString()
-    } as ApiResponse<any>);
-  } catch (error) {
-    console.error('[Auth] Login error:', error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Login failed'
-    } as ApiResponse<never>);
+function assertLocalAuthAllowed(): void {
+  if (process.env.NODE_ENV === 'production') {
+    throw new AppError('Authentication service is not configured on this server', 503);
   }
 }
 
-export async function register(req: CustomRequest, res: Response): Promise<void> {
+function sessionPayload(session: Session) {
+  return {
+    token: session.access_token,
+    refreshToken: session.refresh_token,
+    expiresAt: session.expires_at ?? null,
+    user: { id: session.user.id, email: session.user.email ?? '' }
+  };
+}
+
+function localPayload(user: { id: string; email: string }) {
+  return {
+    token: createLocalSession({ id: user.id, email: user.email }),
+    refreshToken: null,
+    expiresAt: null,
+    user: { id: user.id, email: user.email }
+  };
+}
+
+function send(res: Response, status: number, data: object): void {
+  res.set('Cache-Control', 'no-store');
+  res.status(status).json({ success: true, data, timestamp: new Date().toISOString() });
+}
+
+/** Turns a Supabase error into a safe response. Outages become 503, not 401. */
+function authFailure(error: { status?: number; code?: string }, message: string, status: number): AppError {
+  if (!error.status || error.status >= 500) {
+    return new AppError('Authentication service temporarily unavailable', 503);
+  }
+  if (error.status === 429) return new AppError('Too many attempts. Please wait and try again.', 429);
+  if (error.code === 'email_not_confirmed') {
+    return new AppError('Please confirm your email first. Check your inbox for the link.', 403);
+  }
+  if (error.code === 'weak_password') return new AppError('Please choose a stronger password.', 400);
+  return new AppError(message, status);
+}
+
+export async function login(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { email, password } = req.body;
+    const { email, password } = readCredentials(req);
+    const supabase = createAuthClient();
 
-    if (!email || !password) {
-      res.status(400).json({
-        success: false,
-        error: 'Email and password are required'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    if (String(password).length < 6) {
-      res.status(400).json({
-        success: false,
-        error: 'Password must be at least 6 characters'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const supabase = getSupabaseClient();
-
-    // 1. Try Supabase Auth if configured
     if (supabase) {
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email: normalizedEmail,
-          password: String(password)
-        });
-
-        if (error) {
-          if (error.message.toLowerCase().includes('already registered')) {
-            res.status(409).json({
-              success: false,
-              error: 'Email already registered'
-            } as ApiResponse<never>);
-            return;
-          }
-          if (process.env.NODE_ENV === 'production') {
-            res.status(400).json({
-              success: false,
-              error: error.message || 'Registration failed'
-            } as ApiResponse<never>);
-            return;
-          }
-          console.warn('[Auth] Supabase signUp returned error, falling back:', error.message);
-        } else if (data?.user) {
-          console.log('[Auth] Supabase registration successful for:', normalizedEmail);
-          const newUser = createUser(normalizedEmail, '[managed_by_supabase]');
-          const token = data.session?.access_token || generateLocalToken(normalizedEmail);
-
-          res.status(201).json({
-            success: true,
-            data: {
-              token,
-              user: {
-                id: data.user.id,
-                email: newUser.email,
-                streak: newUser.streak,
-                achievements: newUser.achievements,
-                lastActiveDate: newUser.lastActiveDate
-              }
-            },
-            timestamp: new Date().toISOString()
-          } as ApiResponse<any>);
-          return;
-        }
-      } catch (sbErr) {
-        if (process.env.NODE_ENV === 'production') {
-          res.status(503).json({
-            success: false,
-            error: 'Authentication service temporarily unavailable'
-          } as ApiResponse<never>);
-          return;
-        }
-        console.warn('[Auth] Supabase signUp exception, using local store:', sbErr);
-      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error || !data.session) throw authFailure(error ?? { status: 401 }, 'Invalid email or password', 401);
+      return send(res, 200, sessionPayload(data.session));
     }
 
-    // In production, NEVER silently fall back to local JSON persistence
-    if (process.env.NODE_ENV === 'production') {
-      res.status(500).json({
-        success: false,
-        error: 'Authentication service must be configured with PostgreSQL in production'
-      } as ApiResponse<never>);
-      return;
+    assertLocalAuthAllowed();
+    const user = getUser(email);
+    if (!user || !verifyPassword(password, user.password)) {
+      throw new AppError('Invalid email or password', 401);
     }
-
-    // 2. Fallback for test / offline development
-    reloadDatabase();
-
-    if (userExists(normalizedEmail)) {
-      res.status(409).json({
-        success: false,
-        error: 'Email already registered'
-      } as ApiResponse<never>);
-      return;
-    }
-
-    const newUser = createUser(normalizedEmail, password);
-    const token = generateLocalToken(normalizedEmail);
-
-    res.status(201).json({
-      success: true,
-      data: {
-        token,
-        user: {
-          email: newUser.email,
-          streak: newUser.streak,
-          achievements: newUser.achievements,
-          lastActiveDate: newUser.lastActiveDate
-        }
-      },
-      timestamp: new Date().toISOString()
-    } as ApiResponse<any>);
+    send(res, 200, localPayload(user));
   } catch (error) {
-    console.error('[Auth] Register error:', error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Registration failed'
-    } as ApiResponse<never>);
+    next(error);
   }
 }
 
-export function verifyToken(token: string): string | null {
-  return tokenToEmailMap.get(token) || null;
+export async function register(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, password } = readCredentials(req);
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`, 400);
+    }
+    const supabase = createAuthClient();
+
+    if (supabase) {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error?.code === 'user_already_exists') throw new AppError('Email already registered', 409);
+      if (error) throw authFailure(error, 'Registration failed. Check your email and password.', 400);
+      // With email confirmation on, Supabase creates the user but no session yet.
+      if (!data.session) return send(res, 201, { requiresEmailConfirmation: true });
+      return send(res, 201, sessionPayload(data.session));
+    }
+
+    assertLocalAuthAllowed();
+    if (userExists(email)) throw new AppError('Email already registered', 409);
+    send(res, 201, localPayload(createUser(email, password)));
+  } catch (error) {
+    next(error);
+  }
 }
 
-export async function logoutUser(req: CustomRequest, res: Response): Promise<void> {
+/** Exchanges a refresh token for a new session, so people stay signed in past one hour. */
+export async function refreshSession(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7).trim();
+    const { refreshToken } = (req.body ?? {}) as { refreshToken?: unknown };
+    if (typeof refreshToken !== 'string' || !refreshToken) throw new AppError('Refresh token is required', 400);
+    const supabase = createAuthClient();
+    if (!supabase) throw new AppError('Session has expired. Please sign in again.', 401);
+
+    const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    if (error || !data.session) {
+      throw authFailure(error ?? { status: 401 }, 'Session has expired. Please sign in again.', 401);
+    }
+    send(res, 200, sessionPayload(data.session));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function logoutUser(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const token = readBearerToken(req);
+    if (token) {
       revokeToken(token);
-      tokenToEmailMap.delete(token);
-
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        try {
-          await supabase.auth.signOut();
-        } catch {
-          // Ignore remote signOut errors
-        }
-      }
+      // Ends this session at Supabase too, which also invalidates its refresh token.
+      const { error } = (await createAuthClient()?.auth.admin.signOut(token, 'local')) ?? {};
+      if (error) console.warn('[Auth] Remote sign-out failed:', error.message);
     }
-
-    res.json({
-      success: true,
-      data: { message: 'Logged out successfully' },
-      timestamp: new Date().toISOString()
-    } as ApiResponse<{ message: string }>);
+    send(res, 200, { message: 'Logged out successfully' });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: 'Logout failed'
-    } as ApiResponse<never>);
+    next(error);
   }
 }

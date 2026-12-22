@@ -14,8 +14,9 @@ export interface AuthenticatedUser {
 }
 
 export interface CustomRequest extends Request {
-  userId?: string;
   user?: AuthenticatedUser;
+  /** The verified token, used to query the database as this user. */
+  accessToken?: string;
 }
 
 export interface MergedQuranAyah {
