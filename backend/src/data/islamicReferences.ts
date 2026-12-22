@@ -1,6 +1,6 @@
 /**
- * Verified Islamic references — exact Quran ayah and authenticated Hadith citations.
- * Sources: Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawud, Jami' at-Tirmidhi, Riyad as-Salihin
+ * Curated Quran and Hadith references for the assistant.
+ * Retrieval over this list is keyword matching, not semantic search.
  */
 
 export interface QuranReference {
@@ -21,6 +21,7 @@ export interface HadithReference {
   narrator: string;
   source: string;
   grade: 'Sahih' | 'Hasan';
+  url?: string;
   topics: string[];
 }
 
@@ -36,49 +37,42 @@ export const QURAN_REFERENCES: QuranReference[] = [
     surah: 2, surahName: 'Al-Baqarah', surahNameAr: 'البقرة', ayah: 286,
     arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
     english: 'Allah does not burden a soul beyond that it can bear.',
-    amharic: 'አላህ ነፍስን ከሚችላት በላይ አያስቸገርም።',
     topics: ['anxiety', 'worry', 'stress', 'hardship', 'capacity', 'overwhelmed']
   },
   {
     surah: 3, surahName: 'Al-Imran', surahNameAr: 'آل عمران', ayah: 173,
     arabic: 'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ',
     english: 'Sufficient for us is Allah, and [He is] the best Disposer of affairs.',
-    amharic: 'አላህ ለእኛ በቂ ነው፤ እርሱም ምርጥ ተጠሪቀ ነው።',
     topics: ['trust', 'fear', 'anxiety', 'protection', 'tawakkul', 'worried']
   },
   {
     surah: 13, surahName: 'Ar-Ra\'d', surahNameAr: 'الرعد', ayah: 28,
     arabic: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
     english: 'Verily, in the remembrance of Allah do hearts find rest.',
-    amharic: 'በአላህ መ ذكر ልቦች ይረጋጋሉ።',
     topics: ['anxiety', 'peace', 'dhikr', 'remembrance', 'calm', 'rest', 'worried']
   },
   {
     surah: 14, surahName: 'Ibrahim', surahNameAr: 'إبراهيم', ayah: 7,
     arabic: 'لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ',
     english: 'If you are grateful, I will surely increase you [in favor].',
-    amharic: 'ከተረኛችሁ እርስዎን አበዛለሁ።',
     topics: ['grateful', 'gratitude', 'shukr', 'thankful', 'blessings']
   },
   {
     surah: 39, surahName: 'Az-Zumar', surahNameAr: 'الزمر', ayah: 53,
     arabic: 'لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ',
     english: 'Do not despair of the mercy of Allah.',
-    amharic: 'ከአላህ ምሕረት አትተስፈር።',
     topics: ['sad', 'despair', 'hope', 'mercy', 'depressed', 'grief']
   },
   {
     surah: 65, surahName: 'At-Talaq', surahNameAr: 'الطلاق', ayah: 3,
     arabic: 'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ',
     english: 'And whoever relies upon Allah — then He is sufficient for him.',
-    amharic: 'በአላህ የተደገፈ ሰው ለእርሱ በቂ ነው።',
     topics: ['trust', 'tawakkul', 'lost', 'guidance', 'reliance']
   },
   {
     surah: 94, surahName: 'Ash-Sharh', surahNameAr: 'الشرح', ayah: 5,
     arabic: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
     english: 'For indeed, with hardship comes ease.',
-    amharic: 'እውነትም ከ ጭንቀት ጋር ምቾት አለ።',
     topics: ['sad', 'hardship', 'difficulty', 'comfort', 'ease', 'pain', 'grief']
   },
   {
@@ -125,135 +119,136 @@ export const QURAN_REFERENCES: QuranReference[] = [
   }
 ];
 
+/**
+ * Each entry was checked against its page on sunnah.com on 2026-12-22. The English is a
+ * close paraphrase, so show the source link next to it. Check the page before adding one.
+ */
 export const HADITH_REFERENCES: HadithReference[] = [
   {
     id: 'bukhari-6306',
-    arabic: 'اللَّهُمَّ أَنْتَ رَبِّي لا إِلَهَ إِلا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ...',
-    english: 'O Allah, You are my Lord. None has the right to be worshipped except You. You created me and I am Your servant... (Sayyid al-Istighfar). Whoever says it with conviction in the morning and dies that day enters Paradise.',
-    narrator: 'Shaddad bin Aws (رضي الله عنه)',
+    english: 'Whoever says Sayyid al-Istighfar ("O Allah, You are my Lord. None has the right to be worshipped except You...") with conviction during the day and dies that day before evening will be among the people of Paradise, and likewise whoever says it at night and dies before morning.',
+    narrator: 'Shaddad bin Aws',
     source: 'Sahih al-Bukhari 6306',
     grade: 'Sahih',
-    topics: ['forgiveness', 'morning', 'istighfar', 'anxiety', 'repentance']
-  },
-  {
-    id: 'bukhari-6323',
-    english: 'The Prophet ﷺ used to say: "O Allah, I seek refuge in You from worry and grief, from incapacity and laziness, from cowardice and miserliness, and from the burden of debt and being overpowered by men."',
-    narrator: 'Anas bin Malik (رضي الله عنه)',
-    source: 'Sahih al-Bukhari 6323',
-    grade: 'Sahih',
-    topics: ['anxiety', 'worry', 'grief', 'sad', 'hamm', 'huzn', 'stress']
-  },
-  {
-    id: 'bukhari-5645',
-    english: 'No fatigue, illness, anxiety, sorrow, harm, or sadness afflicts a Muslim — even if it were the prick of a thorn — except that Allah expiates some of his sins because of it.',
-    narrator: 'Abu Sa\'id al-Khudri and Abu Hurairah (رضي الله عنهما)',
-    source: 'Sahih al-Bukhari 5645, Sahih Muslim 2573',
-    grade: 'Sahih',
-    topics: ['sad', 'pain', 'hardship', 'comfort', 'anxiety', 'illness']
-  },
-  {
-    id: 'muslim-2708',
-    english: 'Whoever says "SubhanAllahi wa bihamdihi" one hundred times — his sins are forgiven even if they were like the foam of the sea.',
-    narrator: 'Abu Hurairah (رضي الله عنه)',
-    source: 'Sahih Muslim 2708',
-    grade: 'Sahih',
-    topics: ['dhikr', 'forgiveness', 'morning', 'evening', 'tasbeeh']
-  },
-  {
-    id: 'tirmidhi-3524',
-    english: '"La hawla wa la quwwata illa billah" is a treasure from the treasures of Paradise.',
-    narrator: 'Abu Musa al-Ash\'ari (رضي الله عنه)',
-    source: 'Jami\' at-Tirmidhi 3524 — Grade: Sahih',
-    grade: 'Sahih',
-    topics: ['dhikr', 'protection', 'anxiety', 'strength', 'hardship']
-  },
-  {
-    id: 'bukhari-1125',
-    english: 'The best prayer is Fajr prayer in congregation on Friday.',
-    narrator: 'Abu Hurairah (رضي الله عنه)',
-    source: 'Sahih al-Bukhari 1125',
-    grade: 'Sahih',
-    topics: ['prayer', 'fajr', 'salah', 'morning']
-  },
-  {
-    id: 'bukhari-6312',
-    english: 'Whoever recites Ayat al-Kursi after every obligatory prayer — nothing prevents him from entering Paradise except death.',
-    narrator: 'Abu Umamah (رضي الله عنه)',
-    source: 'Reported by an-Nasa\'i — authenticated by Al-Albani in Sahih al-Jami\' 6464',
-    grade: 'Sahih',
-    topics: ['kursi', 'after_prayer', 'protection', 'prayer']
-  },
-  {
-    id: 'muslim-2715',
-    english: 'Whoever recites the last three surahs (Al-Ikhlas, Al-Falaq, An-Nas) three times morning and evening — they will suffice him against everything.',
-    narrator: 'Abu Sa\'id al-Khudri (رضي الله عنه)',
-    source: 'Abu Dawud 5082, Tirmidhi 3575 — authenticated',
-    grade: 'Sahih',
-    topics: ['protection', 'morning', 'evening', 'sleep', 'muawwidhat']
-  },
-  {
-    id: 'bukhari-6010',
-    english: 'The most superior way of asking for forgiveness is to say: "Allahumma anta Rabbi la ilaha illa anta..." (Sayyid al-Istighfar).',
-    narrator: 'Shaddad bin Aws (رضي الله عنه)',
-    source: 'Sahih al-Bukhari 6010',
-    grade: 'Sahih',
-    topics: ['forgiveness', 'istighfar', 'repentance']
-  },
-  {
-    id: 'muslim-2688',
-    english: 'When one of you is afflicted with a mishap, let him say: "Inna lillahi wa inna ilayhi raji\'un" — for Allah will replace it with something better.',
-    narrator: 'Umm Salama (رضي الله عنها)',
-    source: 'Sahih Muslim 2688',
-    grade: 'Sahih',
-    topics: ['sad', 'loss', 'patience', 'sabr', 'grief']
-  },
-  {
-    id: 'bukhari-6382',
-    english: 'There is no Muslim who supplicates to Allah without sin or cutting family ties in it, except that Allah gives him one of three: He answers his dua quickly, or stores it for the Hereafter, or averts from him similar harm.',
-    narrator: 'Abu Sa\'id al-Khudri (رضي الله عنه)',
-    source: 'Sahih al-Bukhari 6382',
-    grade: 'Sahih',
-    topics: ['dua', 'supplication', 'prayer', 'anxiety', 'lost']
-  },
-  {
-    id: 'tirmidhi-3487',
-    english: 'Whoever performs wudu well, then says "Ashhadu an la ilaha illallah..." the eight gates of Paradise are opened for him and he may enter from whichever he wishes.',
-    narrator: 'Umar bin al-Khattab (رضي الله عنه)',
-    source: 'Jami\' at-Tirmidhi 3487 — Grade: Sahih',
-    grade: 'Sahih',
-    topics: ['wudu', 'prayer', 'paradise']
-  },
-  {
-    id: 'bukhari-5047',
-    english: 'The Prophet ﷺ said about Ramadan: "Whoever fasts it with faith and seeking reward, his past sins are forgiven."',
-    narrator: 'Abu Hurairah (رضي الله عنه)',
-    source: 'Sahih al-Bukhari 5047, Sahih Muslim 1771',
-    grade: 'Sahih',
-    topics: ['ramadan', 'fasting', 'sawm', 'forgiveness']
-  },
-  {
-    id: 'muslim-2730',
-    english: 'The fasting person has two moments of joy: when he breaks his fast he rejoices, and when he meets his Lord he will rejoice for his fasting.',
-    narrator: 'Abu Hurairah (رضي الله عنه)',
-    source: 'Sahih Muslim 2730',
-    grade: 'Sahih',
-    topics: ['ramadan', 'iftar', 'fasting', 'grateful']
+    url: 'https://sunnah.com/bukhari:6306',
+    topics: ['forgiveness', 'morning', 'evening', 'istighfar', 'repentance']
   },
   {
     id: 'bukhari-6369',
-    english: 'The dua of the distressed is: "Allahumma rahmataka arju fala takilni ila nafsi tarfata ayn..." (O Allah, I hope for Your mercy. Do not leave me to myself even for the blink of an eye.)',
-    narrator: 'Ibn Abbas (رضي الله عنه)',
+    english: 'The Prophet ﷺ used to say: "O Allah, I seek refuge with You from worry and grief, from incapacity and laziness, from cowardice and miserliness, from being heavily in debt and from being overpowered by men."',
+    narrator: 'Anas bin Malik',
     source: 'Sahih al-Bukhari 6369',
     grade: 'Sahih',
-    topics: ['sad', 'distress', 'anxiety', 'dua', 'grief']
+    url: 'https://sunnah.com/bukhari:6369',
+    topics: ['anxiety', 'worry', 'grief', 'sad', 'stress', 'debt', 'laziness']
   },
   {
-    id: 'muslim-2675',
-    english: 'The Prophet ﷺ said: "Be mindful of Allah and you will find Him before you. Know Allah in prosperity and He will know you in adversity."',
-    narrator: 'Abu Dharr and others (رضي الله عنهم)',
-    source: 'Sahih Muslim 2675, Tirmidhi 2516',
+    id: 'bukhari-5641',
+    english: 'No fatigue, illness, sorrow, sadness, hurt or distress befalls a Muslim, even the prick of a thorn, except that Allah expiates some of his sins for it.',
+    narrator: 'Abu Sa\'id al-Khudri and Abu Hurairah',
+    source: 'Sahih al-Bukhari 5641',
     grade: 'Sahih',
-    topics: ['guidance', 'lost', 'trust', 'tawakkul', 'hardship']
+    url: 'https://sunnah.com/bukhari:5641',
+    topics: ['sad', 'pain', 'hardship', 'comfort', 'illness', 'sickness']
+  },
+  {
+    id: 'bukhari-6405',
+    english: 'Whoever says "SubhanAllahi wa bihamdihi" one hundred times a day will be forgiven all his sins, even if they were as much as the foam of the sea.',
+    narrator: 'Abu Hurairah',
+    source: 'Sahih al-Bukhari 6405',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/bukhari:6405',
+    topics: ['dhikr', 'forgiveness', 'tasbeeh', 'remembrance']
+  },
+  {
+    id: 'bukhari-6384',
+    english: 'The Prophet ﷺ told Abu Musa to say "La hawla wa la quwwata illa billah", for it is one of the treasures of Paradise.',
+    narrator: 'Abu Musa al-Ash\'ari',
+    source: 'Sahih al-Bukhari 6384',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/bukhari:6384',
+    topics: ['dhikr', 'anxiety', 'strength', 'hardship']
+  },
+  {
+    id: 'tirmidhi-3575',
+    english: 'Recite Al-Ikhlas and the two protective surahs (Al-Falaq and An-Nas) three times in the morning and the evening. They will suffice you against everything.',
+    narrator: 'Abdullah bin Khubaib',
+    source: 'Jami\' at-Tirmidhi 3575, Sunan Abi Dawud 5082',
+    grade: 'Hasan',
+    url: 'https://sunnah.com/tirmidhi:3575',
+    topics: ['protection', 'morning', 'evening']
+  },
+  {
+    id: 'muslim-918',
+    english: 'When a Muslim is struck by a calamity and says what Allah has commanded, "Inna lillahi wa inna ilayhi raji\'un. O Allah, reward me in my affliction and replace it with something better", Allah will give him something better in exchange.',
+    narrator: 'Umm Salamah',
+    source: 'Sahih Muslim 918',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/muslim:918a',
+    topics: ['sad', 'loss', 'patience', 'sabr', 'grief', 'calamity']
+  },
+  {
+    id: 'muslim-234',
+    english: 'Whoever performs wudu well and then testifies that there is no god but Allah and that Muhammad is His servant and messenger, the eight gates of Paradise are opened for him and he may enter by whichever he wishes.',
+    narrator: 'Umar bin al-Khattab',
+    source: 'Sahih Muslim 234',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/muslim:234a',
+    topics: ['wudu', 'ablution', 'prayer']
+  },
+  {
+    id: 'bukhari-38',
+    english: 'Whoever fasts the month of Ramadan out of sincere faith and hoping for Allah\'s reward, all his past sins will be forgiven.',
+    narrator: 'Abu Hurairah',
+    source: 'Sahih al-Bukhari 38',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/bukhari:38',
+    topics: ['ramadan', 'fasting', 'sawm']
+  },
+  {
+    id: 'muslim-1151',
+    english: 'There are two occasions of joy for one who fasts: joy when he breaks his fast and joy when he meets his Lord.',
+    narrator: 'Abu Hurairah',
+    source: 'Sahih Muslim 1151',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/muslim:1151e',
+    topics: ['ramadan', 'iftar', 'fasting']
+  },
+  {
+    id: 'abudawud-5090',
+    english: 'The supplication of the distressed is: "O Allah, Your mercy is what I hope for. Do not leave me to myself for an instant..."',
+    narrator: 'Abu Bakrah',
+    source: 'Sunan Abi Dawud 5090',
+    grade: 'Hasan',
+    url: 'https://sunnah.com/abudawud:5090',
+    topics: ['sad', 'distress', 'anxiety', 'grief']
+  },
+  {
+    id: 'tirmidhi-2516',
+    english: '"Be mindful of Allah and He will protect you." The Prophet ﷺ taught Ibn Abbas to ask of Allah alone, to seek help from Allah alone, and that nothing reaches anyone except what Allah has written.',
+    narrator: 'Abdullah bin Abbas',
+    source: 'Jami\' at-Tirmidhi 2516',
+    grade: 'Hasan',
+    url: 'https://sunnah.com/tirmidhi:2516',
+    topics: ['guidance', 'lost', 'trust', 'tawakkul', 'reliance', 'destiny']
+  },
+  {
+    id: 'bukhari-6464',
+    english: 'The most beloved deeds to Allah are the most regular and constant, even if they are little.',
+    narrator: 'Aishah',
+    source: 'Sahih al-Bukhari 6464',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/bukhari:6464',
+    topics: ['consistency', 'habit', 'focus', 'prayer', 'worship']
+  },
+  {
+    id: 'bukhari-5027',
+    english: 'The best among you are those who learn the Quran and teach it.',
+    narrator: 'Uthman bin Affan',
+    source: 'Sahih al-Bukhari 5027',
+    grade: 'Sahih',
+    url: 'https://sunnah.com/bukhari:5027',
+    topics: ['quran', 'learning', 'teaching', 'recitation']
   }
 ];
 
@@ -261,31 +256,31 @@ export const HADITH_REFERENCES: HadithReference[] = [
 export const TOPIC_PRESETS: Record<string, { quran: string[]; hadith: string[] }> = {
   anxious: {
     quran: ['13:28', '2:286', '3:173', '2:186'],
-    hadith: ['bukhari-6323', 'tirmidhi-3524', 'bukhari-6369']
+    hadith: ['bukhari-6369', 'bukhari-6384', 'abudawud-5090']
   },
   grateful: {
     quran: ['14:7', '55:13', '2:152'],
-    hadith: ['muslim-2730', 'muslim-2708']
+    hadith: ['bukhari-6405']
   },
   sad: {
     quran: ['94:5', '94:6', '39:53'],
-    hadith: ['bukhari-5645', 'muslim-2688', 'bukhari-6369']
+    hadith: ['bukhari-5641', 'muslim-918', 'abudawud-5090']
   },
   lost: {
     quran: ['1:6', '65:3', '2:186'],
-    hadith: ['muslim-2675', 'bukhari-6382']
+    hadith: ['tirmidhi-2516']
   },
   ramadan: {
     quran: ['2:183', '2:186'],
-    hadith: ['bukhari-5047', 'muslim-2730']
+    hadith: ['bukhari-38', 'muslim-1151']
   },
   prayer: {
-    quran: ['1:6', '2:255'],
-    hadith: ['bukhari-1125', 'bukhari-6312']
+    quran: ['2:186'],
+    hadith: ['bukhari-6464', 'muslim-234']
   },
   protection: {
     quran: ['2:255', '3:173'],
-    hadith: ['muslim-2715', 'tirmidhi-3524']
+    hadith: ['tirmidhi-3575', 'bukhari-6384']
   }
 };
 
