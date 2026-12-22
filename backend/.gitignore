@@ -43,4 +43,4 @@ Thumbs.db
 .directory
 
 # Local development user store (never commit account data)
-data/
+/data/
