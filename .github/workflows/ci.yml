@@ -99,6 +99,8 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      UNUSED: studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -112,7 +114,7 @@ jobs:
         working-directory: frontend
       - name: Start Supabase and run the migrations as the SQL editor would
         run: |
-          npx --yes supabase@3.7.0 start --exclude studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor > /dev/null
+          npx --yes supabase@3.7.0 start --exclude "$UNUSED" > /dev/null
           for file in backend/prisma/migrations/*.sql; do
             psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q -f "$file"
           done
@@ -124,10 +126,14 @@ jobs:
             echo "SUPABASE_TEST_ANON_KEY=$key"
             echo "SUPABASE_TEST_MAIL_URL=http://127.0.0.1:54324"
           } >> "$GITHUB_ENV"
-      - name: API against Supabase
-        run: npx vitest run supabase.integration
-        working-directory: backend
-        env: { APP_URL: 'http://localhost:4173' }
       - name: The account journey in a browser
         run: npx playwright install --with-deps chromium && npx playwright test
         working-directory: frontend
+      # The API tests make many accounts, so these are confirmed at once.
+      - name: API against Supabase
+        run: |
+          sed -i 's/^enable_confirmations = true/enable_confirmations = false/' supabase/config.toml
+          npx supabase@3.7.0 stop > /dev/null
+          npx supabase@3.7.0 start --exclude "$UNUSED" > /dev/null
+          cd backend && npx vitest run supabase.integration
+        env: { APP_URL: 'http://localhost:4173' }

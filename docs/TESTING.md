@@ -36,8 +36,11 @@ for f in backend/prisma/migrations/*.sql; do psql postgresql://postgres:postgres
 export SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_MAIL_URL=http://127.0.0.1:54324
 export SUPABASE_TEST_ANON_KEY=...   # printed by: npx supabase status -o env
 
-cd backend && APP_URL=http://localhost:4173 npx vitest run supabase.integration   # the API
-cd ../frontend && npx playwright test                                             # one person's way through the app
+(cd frontend && npx playwright test)   # one person's way through the app
+
+# The API tests need accounts that are confirmed at once: set enable_confirmations = false in
+# supabase/config.toml, then run `npx supabase stop` and `npx supabase start`.
+(cd backend && APP_URL=http://localhost:4173 npx vitest run supabase.integration)
 ```
 
 The hosted project has its own [checklist](SUPABASE_SETUP.md#5-checklist-for-the-hosted-project). Never point these tests at it.

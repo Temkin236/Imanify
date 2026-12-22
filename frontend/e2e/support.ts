@@ -99,12 +99,15 @@ interface Fixtures {
   app: Page;
 }
 
+/** WebKit reports a request to our own site that a reload cancelled in these words. Access control does not apply there. */
+const CANCELLED = /^\/localhost:4173\/api\/\S+ due to access control checks\.$/;
+
 /** Every test fails when the page throws or breaks the site's content security policy. */
 export const test = base.extend<Fixtures>({
   context: async ({ context }, use) => {
     await mockServices(context);
     const problems: string[] = [];
-    context.on('weberror', (e) => problems.push(e.error().message));
+    context.on('weberror', (e) => { if (!CANCELLED.test(e.error().message)) problems.push(e.error().message); });
     context.on('console', (message) => { if (/content security policy/i.test(message.text())) problems.push(message.text()); });
     await use(context);
     expect(problems).toEqual([]);

@@ -36,6 +36,7 @@ test('the theme is kept and colours the browser bar', async ({ app }) => {
 test('languages change the text direction', async ({ app }) => {
   await open(app, 'settings');
   await button(app, 'العربية').click();
+  await expect(app.locator('html')).toHaveAttribute('dir', 'rtl');
   await app.reload();
   await expect(app.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(app.locator('html')).toHaveAttribute('lang', 'ar');
