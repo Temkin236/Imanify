@@ -41,3 +41,6 @@ coverage/
 # OS Files
 Thumbs.db
 .directory
+
+# Local development user store (never commit account data)
+data/

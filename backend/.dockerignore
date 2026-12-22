@@ -47,3 +47,4 @@ test
 # Cache
 .cache
 .turbo
+data
