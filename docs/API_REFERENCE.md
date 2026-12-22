@@ -17,7 +17,11 @@ in the request is ignored.
 | `POST /auth/register` | `email`, `password` | A session, or a notice that the email must be confirmed |
 | `POST /auth/login` | `email`, `password` | `token`, `refreshToken`, `expiresAt` (Unix seconds), `user` |
 | `POST /auth/refresh` | `refreshToken` | A new session. The old refresh token stops working |
-| `POST /auth/logout` | | Ends the session |
+| `POST /auth/logout` | optional `everywhere: true` | Ends this session, or all of them |
+| `POST /auth/forgot-password` | `email` | The same answer whether or not the account exists. Needs Supabase |
+| `POST /auth/reset-password` | `password`, `accessToken`, `refreshToken` from the emailed link | A new session. Other sessions end |
+| `POST /auth/change-password` 🔒 | `currentPassword`, `newPassword` | A new session. Other sessions end |
+| `DELETE /auth/account` 🔒 | `password` | Deletes the account and everything in it |
 
 Common errors: `400` missing input, `401` wrong details or expired session, `403` email not confirmed, `409` account exists,
 `429` too many attempts, `503` sign-in service not configured or unavailable.
@@ -33,12 +37,15 @@ Common errors: `400` missing input, `401` wrong details or expired session, `403
 | `GET /user/bookmarks` | Quran bookmarks with notes |
 | `PUT /user/bookmarks/:surah/:ayah` | Adds or updates one. Optional `note`, up to 2000 characters |
 | `DELETE /user/bookmarks/:surah/:ayah` | Removes one |
+| `GET /user/state`, `PUT /user/state` | Settings and reading place (`settings`, `quranProgress`) |
+| `GET /user/export` | Everything the server keeps for the person |
 
 ## Assistant
 
 | Method and path | Purpose |
 | :--- | :--- |
 | `POST /chat/send` 🔒 | `conversationId`, `message`, optional `mode` |
+| `POST /chat/stream` 🔒 | The same input, with the answer as it is written |
 | `GET /chat/conversations` 🔒 | Saved conversations |
 | `GET /chat/conversation/:id` 🔒 | Messages of one conversation |
 | `DELETE /chat/conversation/:id` 🔒 | Deletes one conversation |
@@ -46,6 +53,9 @@ Common errors: `400` missing input, `401` wrong details or expired session, `403
 
 `/chat/send` returns `response`, `provider`, `sources` (the verses and hadith given to the model) and `unverifiedCitations` (references in
 the answer that are not in the built-in library).
+
+`/chat/stream` answers with server-sent events: `text` with a piece of the answer, then `done` with the same details as above, or `error`. An answer
+that ends without `done` is not complete and is not saved.
 
 ## Public
 
