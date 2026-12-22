@@ -58,6 +58,7 @@ function BlockCard({
 }: {
   type: 'quran' | 'hadith' | 'dua' | 'note';
   children: React.ReactNode;
+  key?: React.Key;
 }) {
   const styles = {
     quran: {

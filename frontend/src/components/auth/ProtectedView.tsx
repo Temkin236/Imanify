@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 
 interface ProtectedViewProps {
   onUnauthenticated: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export function ProtectedView({ onUnauthenticated, children }: ProtectedViewProps) {

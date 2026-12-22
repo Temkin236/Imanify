@@ -63,12 +63,24 @@ class ChatbotClient {
         conversationId: this.conversationId
       });
 
-      const response = await axios.post<ChatResponse>(endpoint, {
-        message: message.trim(),
-        userId,
-        conversationId: this.conversationId,
-        mode: 'islamic'
-      });
+      const token = localStorage.getItem('imanify_auth_token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await axios.post<ChatResponse>(
+        endpoint,
+        {
+          message: message.trim(),
+          userId,
+          conversationId: this.conversationId,
+          mode: 'islamic'
+        },
+        { headers }
+      );
       
       if (!response.data.success) {
         throw new Error(response.data.error || 'Chat request failed');

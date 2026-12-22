@@ -47,8 +47,10 @@ export async function sendMessage(
       throw new AppError('Conversation ID is required', 400);
     }
 
-    if (!userId || typeof userId !== 'string') {
-      throw new AppError('User ID is required', 400);
+    const effectiveUserId = req.user?.id || req.userId || userId;
+
+    if (!effectiveUserId || typeof effectiveUserId !== 'string') {
+      throw new AppError('Authenticated User ID is required', 401);
     }
 
     if (message.length > 5000) {
@@ -56,12 +58,12 @@ export async function sendMessage(
     }
 
     console.log(
-      `[Chat] Message from ${userId} in conversation ${conversationId} (mode: ${mode})`
+      `[Chat] Message from ${effectiveUserId} in conversation ${conversationId} (mode: ${mode})`
     );
 
     // Create session
     const session: ChatSession = {
-      userId,
+      userId: effectiveUserId,
       conversationId,
       mode,
       messages: [],
@@ -182,12 +184,17 @@ export async function batchSendMessages(
       throw new AppError('Batch size limited to 10 messages', 400);
     }
 
+    const effectiveUserId = req.user?.id || req.userId || userId;
+    if (!effectiveUserId) {
+      throw new AppError('Authenticated User ID is required', 401);
+    }
+
     console.log(
-      `[Chat] Batch request from ${userId}: ${messages.length} messages`
+      `[Chat] Batch request from ${effectiveUserId}: ${messages.length} messages`
     );
 
     const session: ChatSession = {
-      userId,
+      userId: effectiveUserId,
       conversationId,
       mode,
       messages: [],

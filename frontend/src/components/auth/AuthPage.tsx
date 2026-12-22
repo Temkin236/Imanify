@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { CSSProperties, FormEvent, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Lock, Mail, Moon, ShieldCheck, Star, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -63,7 +63,7 @@ export function AuthPage({ mode, onSwitchMode, onSuccess }: AuthPageProps) {
                   width: `${1 + Math.random() * 2}px`,
                   height: `${1 + Math.random() * 2}px`,
                   '--duration': `${2 + Math.random() * 6}s`,
-                } as React.CSSProperties}
+                } as CSSProperties}
               />
             ))}
           </div>

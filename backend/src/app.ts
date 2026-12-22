@@ -1,5 +1,6 @@
-import express, { Express, Request, Response } from 'express';
+import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import quranRoutes from './routes/quranRoutes.js';
 import azkarRoutes from './routes/azkarRoutes.js';
 import prayerRoutes from './routes/prayerRoutes.js';
@@ -12,9 +13,66 @@ import { errorHandler } from './utils/errorHandler.js';
 
 const app: Express = express();
 
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Disable express identification
+app.disable('x-powered-by');
+
+// Security Headers Middleware
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Secure CORS configuration
+const allowedOrigins = process.env.CORS_ORIGIN 
+  ? process.env.CORS_ORIGIN.split(',').map(s => s.trim())
+  : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps, curl, server-to-server)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS policy: Not allowed by Access-Control-Allow-Origin'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+}));
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Rate limiters
+const isTest = process.env.NODE_ENV === 'test';
+
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: isTest ? 1000 : 30, // 30 attempts per 15 min
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many authentication attempts, please try again later.',
+    timestamp: new Date().toISOString()
+  }
+});
+
+export const chatLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: isTest ? 1000 : 60, // 60 messages per minute
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many chat requests, please slow down.',
+    timestamp: new Date().toISOString()
+  }
+});
 
 app.get('/', (_req: Request, res: Response) => {
   res.json({
@@ -36,6 +94,7 @@ app.get('/api', (_req: Request, res: Response) => {
         health: '/api/health',
         authLogin: 'POST /api/auth/login',
         authRegister: 'POST /api/auth/register',
+        authLogout: 'POST /api/auth/logout',
         userProfile: 'GET /api/user/profile',
         userActivity: 'POST /api/user/activity',
         quranAyah: '/api/quran/:surah/:ayah',
@@ -43,21 +102,21 @@ app.get('/api', (_req: Request, res: Response) => {
         azkarCategory: '/api/azkar/:category',
         prayerByCity: '/api/prayer?city=Addis%20Ababa',
         qibla: '/api/qibla?lat=9.03&lon=38.74',
-        chat: 'POST /api/chat'
+        chat: 'POST /api/chat/send'
       }
     },
     timestamp: new Date().toISOString()
   } as ApiResponse<object>);
 });
 
-// Routes
-app.use('/api/auth', authRoutes);
+// Routes with rate limiting
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/quran', quranRoutes);
 app.use('/api/azkar', azkarRoutes);
 app.use('/api/prayer', prayerRoutes);
 app.use('/api/qibla', qiblaRoutes);
-app.use('/api/chat', chatRoutes);
+app.use('/api/chat', chatLimiter, chatRoutes);
 
 // Health check
 app.get('/api/health', (_req: Request, res: Response) => {

@@ -37,6 +37,11 @@ interface Config {
     password: string;
   };
 
+  // Supabase PostgreSQL
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  supabaseServiceRoleKey?: string;
+
   // Logging
   logFilePath: string;
 }
@@ -78,6 +83,9 @@ class ConfigManager {
       rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
       rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10),
       logFilePath: process.env.LOG_FILE_PATH || './logs/server.log',
+      supabaseUrl: process.env.SUPABASE_URL,
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+      supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
       db: process.env.DB_HOST ? {
         host: process.env.DB_HOST,
         port: parseInt(process.env.DB_PORT || '5432', 10),
