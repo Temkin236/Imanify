@@ -1,160 +1,58 @@
-# Imanify REST API Reference
+# API reference
 
-Base URL: `http://localhost:5000/api` (development) or production domain.
+Local address: `http://localhost:3000/api`. Answers are JSON:
 
-All endpoints return JSON wrapped in a standard `ApiResponse<T>` envelope:
-
-```typescript
-interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  timestamp: string;
-}
+```ts
+{ success: true, data: ..., timestamp?: string }
+{ success: false, error: string }
 ```
 
----
+Endpoints marked 🔒 need `Authorization: Bearer <token>`. The person is always taken from the token. A user id
+in the request is ignored.
 
-## 1. System Endpoints
+## Accounts
 
-### GET `/api/health`
-Returns the operational health and uptime status of the backend API.
+| Method and path | Body | Answer |
+| :--- | :--- | :--- |
+| `POST /auth/register` | `email`, `password` | A session, or a notice that the email must be confirmed |
+| `POST /auth/login` | `email`, `password` | `token`, `refreshToken`, `expiresAt` (Unix seconds), `user` |
+| `POST /auth/refresh` | `refreshToken` | A new session. The old refresh token stops working |
+| `POST /auth/logout` | | Ends the session |
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "status": "OK",
-    "message": "Imanify Backend is running"
-  },
-  "timestamp": "2026-09-19T20:30:00.000Z"
-}
-```
+Common errors: `400` missing input, `401` wrong details or expired session, `403` email not confirmed, `409` account exists,
+`429` too many attempts, `503` sign-in service not configured or unavailable.
 
----
+## Personal data 🔒
 
-## 2. Authentication & User Endpoints
+| Method and path | Purpose |
+| :--- | :--- |
+| `GET /user/profile` | Email, streak, milestones, last active date |
+| `POST /user/activity` | Records today's visit and updates the streak |
+| `GET /user/prayers?from=YYYY-MM-DD&to=YYYY-MM-DD` | Marked prayers, up to 400 days |
+| `PUT /user/prayers/:date` | `fajr`, `dhuhr`, `asr`, `maghrib`, `isha`, all true or false |
+| `GET /user/bookmarks` | Quran bookmarks with notes |
+| `PUT /user/bookmarks/:surah/:ayah` | Adds or updates one. Optional `note`, up to 2000 characters |
+| `DELETE /user/bookmarks/:surah/:ayah` | Removes one |
 
-### POST `/api/auth/register`
-Creates a new user profile.
+## Assistant
 
-**Request Body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123"
-}
-```
+| Method and path | Purpose |
+| :--- | :--- |
+| `POST /chat/send` 🔒 | `conversationId`, `message`, optional `mode` |
+| `GET /chat/conversations` 🔒 | Saved conversations |
+| `GET /chat/conversation/:id` 🔒 | Messages of one conversation |
+| `DELETE /chat/conversation/:id` 🔒 | Deletes one conversation |
+| `GET /chat/modes` | Available modes |
 
-### POST `/api/auth/login`
-Authenticates user credentials and issues an authentication token.
+`/chat/send` returns `response`, `provider`, `sources` (the verses and hadith given to the model) and `unverifiedCitations` (references in
+the answer that are not in the built-in library).
 
-**Request Body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123"
-}
-```
+## Public
 
-### GET `/api/user/profile`
-Fetches the profile and streak statistics of the authenticated user.
-
-**Headers:**
-`Authorization: Bearer <token>`
-
----
-
-## 3. Quran Endpoints
-
-### GET `/api/quran/:surah/:ayah`
-Retrieves a specific verse with Arabic text, transliteration, and English/Amharic translations.
-
-**Parameters:**
-- `surah` (number): Surah index (1 to 114)
-- `ayah` (number): Ayah index within the Surah
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "surah": 1,
-    "ayah": 1,
-    "arabic": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-    "english": "In the name of Allah, the Entirely Merciful, the Especially Merciful.",
-    "amharic": "በአላህ ስም እጅግ በጣም ሩኅሩህ በጣም አዛኝ በሆነው"
-  }
-}
-```
-
----
-
-## 4. Azkar & Supplications Endpoints
-
-### GET `/api/azkar`
-Retrieves the complete list of daily Azkar supplications.
-
-### GET `/api/azkar/:category`
-Filters Azkar items by category.
-
-**Categories:**
-- `morning` (የማለዳ አዝካር)
-- `evening` (የምሽት አዝካር)
-- `after_prayer` (ከሶላት በኋላ)
-- `sleep` (የመኝታ አዝካር)
-
----
-
-## 5. Prayer Times & Qibla Endpoints
-
-### GET `/api/prayer`
-Calculates daily prayer timings for a specified location.
-
-**Query Parameters:**
-- `city` (string): e.g. `Addis Ababa`
-- `country` (string, optional): e.g. `Ethiopia` (default)
-- `method` (number, optional): Calculation authority (default: `2` - Islamic Society of North America / ISNA)
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "city": "Addis Ababa",
-    "country": "Ethiopia",
-    "date": "19 Sep 2026",
-    "hijriDate": "08-04-1448",
-    "timings": {
-      "Fajr": "04:58",
-      "Dhuhr": "12:14",
-      "Asr": "15:28",
-      "Maghrib": "18:18",
-      "Isha": "19:25"
-    }
-  }
-}
-```
-
-### GET `/api/qibla`
-Computes the exact Qibla direction in degrees relative to true north.
-
-**Query Parameters:**
-- `lat` (number): Latitude coordinate
-- `lon` (number): Longitude coordinate
-
----
-
-## 6. AI Assistant Chat Endpoint
-
-### POST `/api/chat`
-Interacts with the Islamic scholar assistant.
-
-**Request Body:**
-```json
-{
-  "message": "What are the recommended sunnah prayers before Dhuhr?",
-  "history": []
-}
-```
+| Method and path | Purpose |
+| :--- | :--- |
+| `GET /health` | Service status |
+| `GET /quran/:surah/:ayah` | One ayah with translations |
+| `GET /azkar`, `GET /azkar/:category` | Azkar |
+| `GET /prayer?city=Addis%20Ababa&country=Ethiopia` | Prayer times by city |
+| `GET /qibla?lat=9.03&lon=38.74` | Qibla direction |

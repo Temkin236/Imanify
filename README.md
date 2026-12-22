@@ -1,113 +1,140 @@
-# Imanify (ኢማኒፋይ) - Islamic AI Assistant & Lifestyle Companion
+# Imanify (ኢማኒፋይ)
 
-> A modern, full-stack Islamic lifestyle platform featuring multi-lingual Quran services, authentic Azkar, accurate prayer times with Qibla tracking, and an intelligent Islamic AI assistant.
+A calm companion for daily worship: Quran, azkar, prayer times, qibla, Ramadan tools, an Islamic calendar and a
+source-aware AI assistant, in English, Amharic and Arabic. It installs on phones and computers and keeps working offline.
 
----
+![Imanify home screen on a computer](docs/screenshots/home-desktop.jpg)
 
-## ✨ Features
+| Quran | Qibla | Azkar in Arabic | Calendar in Amharic |
+| :---: | :---: | :---: | :---: |
+| ![Quran reader](docs/screenshots/quran-phone.jpg) | ![Qibla compass](docs/screenshots/prayer-phone.jpg) | ![Azkar, right to left](docs/screenshots/azkar-phone-arabic.jpg) | ![Calendar, light theme](docs/screenshots/calendar-phone-amharic.jpg) |
 
-- 📖 **Holy Quran with Multi-Language Support**
-  - Arabic Uthmani text with audio recitations.
-  - Authentic English and Amharic (አማርኛ) translations.
-  - Search by Surah, Ayah number, and keywords.
+## Features
 
-- 🤲 **Daily Azkar & Supplications (አዝካር)**
-  - Morning (የማለዳ), Evening (የምሽት), Post-Prayer (ከሶላት በኋላ), and Sleep (የመኝታ) Azkar.
-  - Repetition counters, Arabic text, transliteration, English, and Amharic translations.
+- **Quran:** Uthmani text with Saheeh International and Amharic translations, recitation by ayah, repeat modes,
+  adjustable text size, juz and surah browsing, bookmarks, notes and "continue reading".
+- **Azkar:** daily counters by category. Entries compared with their source show a link and grade. The others are labelled
+  "not yet checked".
+- **Prayer & qibla:** times from Aladhan for any place, five calculation methods, both Asr opinions, a prayer log and
+  a compass. If Aladhan cannot be reached, times are calculated on the device and labelled so.
+- **AI assistant:** answers use matching references from a small built-in library of verses and hadith. Citations that
+  are not in the library are flagged. Conversations are saved to the account and can be deleted.
+- **Ramadan:** suhoor and iftar countdown, a private fasting log and reading goals.
+- **Calendar:** Gregorian and Hijri (Umm al-Qura, adjustable by up to two days), Islamic dates and notes.
+- **Everywhere:** dark and light themes, right-to-left layout, keyboard and screen-reader support, reduced motion.
 
-- 🕌 **Prayer Times & Qibla Compass**
-  - High-precision calculation based on geographic coordinates or city names.
-  - Multiple calculation authorities (MWL, ISNA, Egypt, Umm Al-Qura, Karachi).
-  - Accurate Qibla heading relative to true north.
+## Technology
 
-- 🤖 **Islamic AI Assistant & Chatbot**
-  - RAG-powered responses rooted in authentic Quranic and Hadith sources.
-  - Multi-provider support (Gemini, Groq, Ollama, OpenRouter).
-  - Contextual conversation memory with Islamic etiquette and boundaries.
+| Part | Built with |
+| :--- | :--- |
+| Frontend | React 19, TypeScript, Vite 6, Tailwind CSS 4, vite-plugin-pwa, adhan |
+| Backend | Node.js 20+, Express 4, TypeScript |
+| Accounts and data | Supabase Auth and Postgres with row level security |
+| AI providers | Groq, Gemini and OpenRouter, tried in turn |
+| Public services | alquran.cloud, cdn.islamic.network, Aladhan, Open-Meteo |
 
-- 🔥 **Habit & Streak Tracker**
-  - Daily active streak monitoring and milestones.
-  - Achievement badges for consistent Quran reading and Azkar recitation.
-
----
-
-## 🏗️ Architecture
+## Structure
 
 ```
-Imanify/
-├── backend/                  # Node.js + Express + TypeScript REST API
-│   ├── src/
-│   │   ├── controllers/      # Route controllers (Auth, Chat, Quran, Azkar, Prayers)
-│   │   ├── services/         # Business logic & external API integrations
-│   │   ├── routes/           # Express router endpoints
-│   │   ├── models/           # Data models and interfaces
-│   │   ├── utils/            # Logging, error handling, config, auth store
-│   │   └── data/             # Static Islamic data (Quran, Azkar, User state)
-│   └── tests/                # Unit and integration test suites
-│
-├── frontend/                 # React + Vite + TypeScript Client App
-│   ├── src/
-│   │   ├── components/       # Reusable UI components & layouts
-│   │   ├── context/          # State management (Auth, Theme, Prayers)
-│   │   ├── services/         # Backend API client services
-│   │   ├── hooks/            # Custom React hooks
-│   │   └── data/             # Localized resources and assets
-│   └── public/               # Public assets and icons
-│
-└── docs/                     # Architecture, deployment, and API guides
+backend/
+  prisma/migrations/   SQL to run in Supabase, in order
+  src/controllers      Request handling
+  src/services         AI providers, references, user data, prayer and qibla
+  src/__tests__        Backend tests
+frontend/
+  src/pages            One file per screen
+  src/components       Shell, dialogs and shared controls
+  src/services         Quran, prayer times, Hijri dates, qibla and the API client
+  src/i18n             English, Amharic and Arabic text
+  src/__tests__        Frontend tests
+docs/                  Architecture, API, deployment and screenshots
 ```
 
----
+More detail: [architecture](docs/ARCHITECTURE.md) · [API](docs/API_REFERENCE.md) · [deployment](docs/DEPLOYMENT.md)
 
-## 🚀 Quick Start
+## Run it locally
 
-### Prerequisites
-- **Node.js** >= 20.0.0
-- **npm** >= 9.0.0
+You need Node.js 20 or newer.
 
-### 1. Clone the repository
 ```bash
-git clone https://github.com/temkin236/Imanify.git
+git clone https://github.com/Temkin236/Imanify.git
 cd Imanify
-```
 
-### 2. Backend Setup
-```bash
+# Terminal 1: API on http://localhost:3000
 cd backend
 npm install
 cp .env.example .env
 npm run dev
-```
-The backend API will start at `http://localhost:5000` (or `PORT` specified in `.env`).
 
-### 3. Frontend Setup
-```bash
-cd ../frontend
+# Terminal 2: app on http://localhost:3001
+cd frontend
 npm install
 npm run dev
 ```
-The frontend application will start at `http://localhost:5173`.
 
----
+Leave `VITE_API_BASE_URL` unset for local work. The app then sends `/api` requests to port 3000.
 
-## 🌐 API Overview
+Without Supabase settings, the development server keeps test accounts in a local file with hashed passwords, and other
+account data in memory. Production refuses to sign anyone in until Supabase is configured. Without an AI key, the
+assistant answers only from the built-in library.
 
-| Method | Endpoint | Description |
+### Supabase
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. In the SQL editor run [`docs/supabase_schema.sql`](docs/supabase_schema.sql). If you already ran the first migration, run only
+   [`02_harden_supabase_schema.sql`](backend/prisma/migrations/02_harden_supabase_schema.sql).
+3. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the backend.
+
+### Environment variables
+
+| Where | Name | Needed for |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Service health status and uptime |
-| `POST` | `/api/auth/login` | User authentication |
-| `POST` | `/api/auth/register` | Create a new user account |
-| `GET` | `/api/user/profile` | Retrieve authenticated user profile and streak |
-| `POST` | `/api/user/activity` | Record daily activity and advance streak |
-| `GET` | `/api/quran/:surah/:ayah` | Fetch specific Ayah with translations |
-| `GET` | `/api/azkar` | Retrieve all Azkar items |
-| `GET` | `/api/azkar/:category` | Filter Azkar by category |
-| `GET` | `/api/prayer` | Calculate prayer times by coordinates or city |
-| `GET` | `/api/qibla` | Get Qibla compass direction |
-| `POST` | `/api/chat` | Send prompt to Islamic AI assistant |
+| Backend | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Accounts and saved data. Required in production |
+| Backend | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | AI answers. Any one is enough |
+| Backend | `CORS_ORIGIN` | Comma-separated addresses that may call the API |
+| Backend | `PORT`, `NODE_ENV`, `LOG_LEVEL` | Server basics |
+| Frontend | `VITE_API_BASE_URL` | Address of the deployed API |
 
----
+Everything that starts with `VITE_` is visible in the browser. Never put a secret there.
 
-## 📄 License
+## Commands
 
-This project is licensed under the MIT License.
+| Command | Backend | Frontend |
+| :--- | :--- | :--- |
+| `npm run dev` | Start with reload | Start with reload |
+| `npm test` | Tests | Tests |
+| `npm run lint` | ESLint | Type check |
+| `npm run build` | Compile to `dist` | Type check and build to `dist` |
+| `npm start` / `npm run preview` | Run the build | Preview the build |
+
+The tests need no network. The row level security tests run the real SQL in an embedded Postgres with a stand-in for
+Supabase's own tables. They do not replace a check against your Supabase project.
+
+## Install it as an app
+
+Use **Install app** in the header or in Settings. On iPhone and iPad, open the site in Safari, tap Share, then **Add to Home
+Screen**. Offline, the app opens with its azkar, calendar, qibla, saved prayer times and every surah opened before.
+
+## Security
+
+- Each request runs as the signed-in person, and row level security keeps accounts apart.
+- AI keys stay on the backend. Account data is never stored by the service worker.
+- Fasting log, azkar counters, calendar notes and reflections stay on the device.
+- Please report a security problem privately to the maintainer, not in a public issue.
+
+## A note on content
+
+Imanify is not a scholar. AI answers can be wrong, and Hijri dates can differ by country. Ask a qualified scholar for
+rulings.
+
+## Credit
+
+Built and maintained by [Temkin Abdulmelik (@Temkin236)](https://github.com/Temkin236).
+
+Quran text and translations come from [alquran.cloud](https://alquran.cloud) (Tanzil Uthmani text, Saheeh International, Muhammed Sadiq
+and Muhammed Sani Habib). Bundled daily verses come from [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). Prayer times come
+from [Aladhan](https://aladhan.com) and weather from [Open-Meteo](https://open-meteo.com).
+
+## License
+
+[MIT](LICENSE)
