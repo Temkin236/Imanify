@@ -21,25 +21,25 @@ export interface ReferenceLookupResult {
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'is', 'was', 'are',
   'what', 'which', 'who', 'how', 'why', 'when', 'where', 'can', 'does', 'about', 'tell', 'me',
-  'feel', 'i', 'my', 'please', 'suggest', 'verse', 'dua'
+  'feel', 'i', 'my', 'please', 'suggest', 'verse', 'dua', 'this', 'that', 'with', 'from', 'you', 'your', 'are', 'islam', 'islamic', 'say', 'says', 'should', 'would', 'could', 'have', 'has'
 ]);
 
-function tokenize(text: string): string[] {
+export function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .split(/[^a-z0-9\u0600-\u06ff\u1200-\u137f\s]+/)
+    .split(/[^a-z0-9\u0600-\u06ff\u1200-\u137f]+/)
     .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
 }
 
 function detectTopic(message: string): string | null {
   const lower = message.toLowerCase();
-  if (/anxious|anxiety|worried|worry|stress|overwhelm/.test(lower)) return 'anxious';
-  if (/grateful|gratitude|shukr|thankful|thanks/.test(lower)) return 'grateful';
-  if (/sad|grief|depressed|depression|sorrow|cry/.test(lower)) return 'sad';
-  if (/lost|guidance|confused|direction|hidayah/.test(lower)) return 'lost';
-  if (/ramadan|fast|iftar|suhoor|sawm/.test(lower)) return 'ramadan';
-  if (/prayer|salah|namaz|fajr|maghrib/.test(lower)) return 'prayer';
-  if (/protect|protection|evil eye|harm|safe/.test(lower)) return 'protection';
+  if (/\b(anxious|anxiety|worried|worry|stress(ed)?|overwhelm(ed|ing)?)\b|ጭንቀት|قلق/.test(lower)) return 'anxious';
+  if (/\b(grateful|gratitude|shukr|thankful)\b|ምስጋና|شكر/.test(lower)) return 'grateful';
+  if (/\b(sad|sadness|grief|grieving|depressed|depression|sorrow|crying)\b|ሐዘን|حزين/.test(lower)) return 'sad';
+  if (/\b(lost|guidance|confused|hidayah)\b|መመሪያ|هداية/.test(lower)) return 'lost';
+  if (/\b(ramadan|fast|fasting|iftar|suhoor|sawm)\b|ረመዳን|ጾም|رمضان|صيام/.test(lower)) return 'ramadan';
+  if (/\b(prayer|prayers|pray|salah|salat|namaz)\b|ሶላት|صلاة/.test(lower)) return 'prayer';
+  if (/\b(protect|protection|evil eye)\b|ጥበቃ|حماية/.test(lower)) return 'protection';
   return null;
 }
 
@@ -68,7 +68,7 @@ function scoreTopics(topics: string[], keywords: string[]): number {
   let score = 0;
   for (const topic of topics) {
     for (const kw of keywords) {
-      if (topic.includes(kw) || kw.includes(topic)) score += 5;
+      if (topic === kw || topic === `${kw}s` || kw === `${topic}s`) score += 5;
     }
   }
   return score;
@@ -130,6 +130,7 @@ export function formatHadithCitation(ref: HadithReference): string {
     `Narrator: ${ref.narrator}`,
     `"${ref.english}"`
   ];
+  if (ref.url) lines.push(`Source: ${ref.url}`);
   if (ref.arabic) lines.unshift(`Arabic: ${ref.arabic}`);
   return lines.join('\n');
 }
@@ -158,6 +159,9 @@ export function formatReferencesForAI(refs: ReferenceLookupResult): string {
     '- Quote Arabic text exactly when provided above',
     '- Always include Surah name + chapter:ayah for Quran',
     '- Always include collection name + number for Hadith (e.g. Sahih al-Bukhari 6306)',
+    '- If these sources do not answer the question, say so plainly instead of stretching them',
+    '- Where scholars differ, say that they differ and do not present one view as consensus',
+    '- Never state an authenticity grade that is not given above',
     '- If unsure of a source, say "Allahu Alim" — never fabricate references'
   );
 

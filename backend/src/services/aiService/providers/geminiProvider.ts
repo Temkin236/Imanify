@@ -69,9 +69,10 @@ export class GeminiProvider extends BaseAIProvider {
 
     try {
       const requestBody: GeminiGenerateRequest = {
-        contents: this.formatMessages(messages),
+        contents: this.formatMessages(messages.filter((m) => m.role !== 'system')),
         systemInstruction: {
-          parts: [{ text: systemPrompt }]
+          // Gemini has no system role inside a conversation, so references go here.
+          parts: [systemPrompt, ...messages.filter((m) => m.role === 'system').map((m) => m.content)].map((text) => ({ text }))
         },
         generationConfig: {
           maxOutputTokens: this.maxTokens,
@@ -87,11 +88,12 @@ export class GeminiProvider extends BaseAIProvider {
 
       const response = await this.callWithTimeout(
         fetch(
-          `${this.baseUrl}/${this.model}:generateContent?key=${this.apiKey}`,
+          `${this.baseUrl}/${this.model}:generateContent`,
           {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json'
+              'Content-Type': 'application/json',
+              'x-goog-api-key': this.apiKey
             },
             body: JSON.stringify(requestBody)
           }
@@ -143,10 +145,10 @@ export class GeminiProvider extends BaseAIProvider {
       }
 
       const response = await fetch(
-        `${this.baseUrl}/${this.model}:generateContent?key=${this.apiKey}`,
+        `${this.baseUrl}/${this.model}:generateContent`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
           body: JSON.stringify({
             contents: [
               {

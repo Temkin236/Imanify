@@ -43,7 +43,7 @@ Provide practical guidance when applicable.`;
         console.log('[OllamaService] ⚠ Ollama is configured but not responding');
         console.log('[OllamaService] → Chat will use Gemini Cloud API as fallback');
       }
-    } catch (error) {
+    } catch {
       console.log('[OllamaService] ⚠ Ollama service not available locally');
       console.log('[OllamaService] → Chat will use Gemini Cloud API as fallback');
     }

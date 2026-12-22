@@ -4,6 +4,7 @@ import {
   getAssistantModes,
   getHealth,
   batchSendMessages,
+  listConversations,
   getConversationHistory,
   getConversationSummary,
   deleteConversation
@@ -31,6 +32,9 @@ router.get('/health', getHealth);
 /**
  * Conversation endpoints
  */
+
+// List conversations
+router.get('/conversations', requireAuth, listConversations);
 
 // Get conversation history
 router.get('/conversation/:conversationId', requireAuth, getConversationHistory);
