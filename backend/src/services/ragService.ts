@@ -1,7 +1,7 @@
 import amharicQuranData from '../data/amharic_quran.json' with { type: 'json' };
 import { RagAzkarMatch, RagContextResult, RagHadithMatch, RagQuranMatch } from '../types.js';
 import azkarService from './azkarService.js';
-import islamicRefService from './islamicReferenceService.js';
+import islamicRefService, { tokenize } from './islamicReferenceService.js';
 
 interface QuranRecord {
   surah: number;
@@ -19,44 +19,15 @@ interface ScoredItem<T> {
 
 class RagService {
   private readonly amharicData = amharicQuranData as QuranRecord[];
-  private readonly stopWords = new Set([
-    'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'is', 'was', 'are',
-    'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would',
-    'could', 'should', 'may', 'might', 'must', 'can', 'what', 'which', 'who', 'when', 'where',
-    'why', 'how', 'ካለ', 'ስለ', 'ወደ', 'ነው', 'እንደ', 'ላይ', 'ውስጥ'
-  ]);
 
-  private tokenize(text: string): string[] {
-    return text
-      .toLowerCase()
-      .split(/[^a-z0-9\u0600-\u06ff\u1200-\u137f\s]+/)
-      .filter((token) => token.length > 2 && !this.stopWords.has(token));
-  }
-
+  /** Whole-word keyword overlap. This is not semantic search. */
   private scoreSimilarity(text: string, keywords: string[]): number {
-    const normalizedText = text.toLowerCase();
-    let score = 0;
-
-    for (const keyword of keywords) {
-      // Exact phrase match (highest priority)
-      if (normalizedText.includes(keyword)) {
-        score += 10;
-      }
-
-      // Substring match (medium priority)
-      const keywordTokens = keyword.split(/\s+/);
-      for (const token of keywordTokens) {
-        if (normalizedText.includes(token)) {
-          score += 3;
-        }
-      }
-    }
-
-    return score;
+    const words = new Set(tokenize(text));
+    return keywords.filter((keyword) => words.has(keyword)).length;
   }
 
   async getContext(question: string): Promise<RagContextResult> {
-    const keywords = this.tokenize(question);
+    const keywords = tokenize(question);
 
     // Verified Quran + Hadith from reference library (exact citations)
     const verified = islamicRefService.lookupReferences(question);
@@ -95,7 +66,7 @@ class RagService {
           }
         };
       })
-      .filter((entry) => entry.score > 0)
+      .filter((entry) => entry.score >= Math.min(2, keywords.length) && entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 
@@ -123,7 +94,7 @@ class RagService {
           }
         };
       })
-      .filter((entry) => entry.score > 0)
+      .filter((entry) => entry.score >= Math.min(2, keywords.length) && entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 

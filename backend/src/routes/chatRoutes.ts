@@ -4,10 +4,12 @@ import {
   getAssistantModes,
   getHealth,
   batchSendMessages,
+  listConversations,
   getConversationHistory,
   getConversationSummary,
   deleteConversation
 } from '../controllers/chatController.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -16,10 +18,10 @@ const router = Router();
  */
 
 // Send single message
-router.post('/send', sendMessage);
+router.post('/send', requireAuth, sendMessage);
 
 // Send batch messages
-router.post('/batch', batchSendMessages);
+router.post('/batch', requireAuth, batchSendMessages);
 
 // Get available assistant modes
 router.get('/modes', getAssistantModes);
@@ -31,13 +33,16 @@ router.get('/health', getHealth);
  * Conversation endpoints
  */
 
+// List conversations
+router.get('/conversations', requireAuth, listConversations);
+
 // Get conversation history
-router.get('/conversation/:conversationId', getConversationHistory);
+router.get('/conversation/:conversationId', requireAuth, getConversationHistory);
 
 // Get conversation summary
-router.get('/conversation/:conversationId/summary', getConversationSummary);
+router.get('/conversation/:conversationId/summary', requireAuth, getConversationSummary);
 
 // Delete conversation
-router.delete('/conversation/:conversationId', deleteConversation);
+router.delete('/conversation/:conversationId', requireAuth, deleteConversation);
 
 export default router;

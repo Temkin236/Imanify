@@ -8,8 +8,15 @@ export interface ApiResponse<T = unknown> {
   timestamp?: string;
 }
 
+export interface AuthenticatedUser {
+  id: string;
+  email: string;
+}
+
 export interface CustomRequest extends Request {
-  userId?: string;
+  user?: AuthenticatedUser;
+  /** The verified token, used to query the database as this user. */
+  accessToken?: string;
 }
 
 export interface MergedQuranAyah {

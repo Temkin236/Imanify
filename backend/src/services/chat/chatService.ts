@@ -9,7 +9,8 @@ import type { AssistantMode } from '../aiService/promptManager.js';
 import promptManager from '../aiService/promptManager.js';
 import ragService from '../ragService.js';
 import { generateIslamicFallback } from './islamicFallback.js';
-import islamicRefService from '../islamicReferenceService.js';
+import islamicRefService, { type ReferenceLookupResult } from '../islamicReferenceService.js';
+import { findUnverifiedCitations } from '../citationCheck.js';
 import type { RagContextResult } from '../../types.js';
 
 export interface ChatMessage {
@@ -36,6 +37,10 @@ export interface ChatServiceResponse {
     provider: string;
     tokensUsed: number;
     responseTime: number;
+    /** Curated references that were matched to the question. */
+    sources: ReferenceLookupResult;
+    /** Citations in the answer that did not come from those references. */
+    unverifiedCitations: string[];
   };
   error?: string;
 }
@@ -74,6 +79,10 @@ class ChatService {
           ? await ragService.getContext(userMessage)
           : null;
 
+      const sources: ReferenceLookupResult = ragContext
+        ? islamicRefService.lookupReferences(userMessage)
+        : { quran: [], hadith: [] };
+
       const messages = this.buildContextMessages(
         contextMessages,
         userMessage,
@@ -97,7 +106,9 @@ class ChatService {
           response: aiResponse.text,
           provider: aiResponse.provider,
           tokensUsed: aiResponse.tokensUsed,
-          responseTime: aiResponse.responseTime
+          responseTime: aiResponse.responseTime,
+          sources,
+          unverifiedCitations: findUnverifiedCitations(aiResponse.text, sources)
         }
       };
     } catch (error) {
@@ -114,7 +125,9 @@ class ChatService {
             response: fallbackResponse,
             provider: 'Islamic Knowledge Base',
             tokensUsed: 0,
-            responseTime: 0
+            responseTime: 0,
+            sources: islamicRefService.lookupReferences(userMessage),
+            unverifiedCitations: []
           }
         };
       } catch {

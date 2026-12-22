@@ -30,7 +30,7 @@ function buildMoodResponse(topic: string, intro: string): string {
 
   const duaBlock =
     topic === 'anxious'
-      ? `\n**Authenticated Dua**\n\nArabic: اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ\n\nTransliteration: Allahumma inni a'udhu bika minal-hammi wal-hazan\n\nTranslation: "O Allah, I seek refuge in You from worry and grief."\n\n*(From the dua of the Prophet ﷺ — Sahih al-Bukhari 6323)*\n`
+      ? `\n**Authenticated Dua**\n\nArabic: اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ\n\nTransliteration: Allahumma inni a'udhu bika minal-hammi wal-hazan\n\nTranslation: "O Allah, I seek refuge in You from worry and grief."\n\n*(From the dua of the Prophet ﷺ — Sahih al-Bukhari 6369)*\n`
       : topic === 'grateful'
         ? `\n**Opening of Praise**\n\nArabic: الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ\n\nTransliteration: Alhamdulillahi rabbil 'alameen\n\nTranslation: "All praise is due to Allah, Lord of all the worlds."\n\n*(Quran Al-Fatiha 1:2)*\n`
         : topic === 'lost'
@@ -68,10 +68,10 @@ function formatRagContext(context: Awaited<ReturnType<typeof ragService.getConte
 
 function detectMood(message: string): string | null {
   const lower = message.toLowerCase();
-  if (lower.includes('anxious') || lower.includes('anxiety') || lower.includes('worried')) return 'anxious';
-  if (lower.includes('grateful') || lower.includes('gratitude') || lower.includes('shukr')) return 'grateful';
-  if (lower.includes('sad') || lower.includes('grief') || lower.includes('depressed')) return 'sad';
-  if (lower.includes('lost') || lower.includes('guidance') || lower.includes('confused')) return 'lost';
+  if (/\b(anxious|anxiety|worried)\b/.test(lower)) return 'anxious';
+  if (/\b(grateful|gratitude|shukr)\b/.test(lower)) return 'grateful';
+  if (/\b(sad|sadness|grief|depressed)\b/.test(lower)) return 'sad';
+  if (/\b(lost|guidance|confused)\b/.test(lower)) return 'lost';
   return null;
 }
 
@@ -84,27 +84,19 @@ export async function generateIslamicFallback(message: string): Promise<string> 
   const verified = islamicRefService.lookupReferences(message);
   if (verified.quran.length > 0 || verified.hadith.length > 0) {
     const citations = islamicRefService.formatReferencesForUser(verified);
-    return `**Answer from Verified Sources**\n\n${citations}\n**Explanation**\n\nThese authentic Quranic verses and Hadith directly relate to your question. For a fuller explanation, please try again shortly.\n\n*Allahu Alim* — consult a qualified scholar for specific fatwas. 🤲`;
+    return `**From the reference library**\n\n${citations}\n**Explanation**\n\nThe AI assistant is unavailable right now, so these are references matched to words in your question, not a full answer. Please try again shortly.\n\n*Allahu Alim* — consult a qualified scholar for specific fatwas. 🤲`;
   }
 
   const context = await ragService.getContext(message);
   const formatted = formatRagContext(context);
 
   if (formatted.trim()) {
-    return `**Relevant Islamic Sources**\n\n${formatted}\n\n**Note**\n\nThese sources relate to your question. For a detailed explanation, please try again shortly.\n\n*Allahu Alim* — Allah knows best. 🤲`;
+    return `**Relevant Islamic Sources**\n\n${formatted}\n\n**Note**\n\nThe AI assistant is unavailable right now, so these are references matched to words in your question, not a full answer. Please try again shortly.\n\n*Allahu Alim* — Allah knows best. 🤲`;
   }
 
-  return `**Assalamu Alaikum!**
+  return `**No reliable source found**
 
-I'm here to help with Islamic guidance based on the **Quran** and **authenticated Sunnah**.
+The AI assistant is unavailable right now, and the reference library has nothing that clearly matches your question. I would rather say so than guess.
 
-I can help with:
-- Exact Quranic verses with Surah name and ayah number
-- Authenticated Hadith with collection references (Bukhari, Muslim, etc.)
-- Daily Azkar and duas
-- Prayer times and Qibla direction
-
-Please try your question again, or tap a mood button above for verified guidance.
-
-*Allahu Alim* — Allah knows best. 🤲`;
+Please try again shortly, reword your question, or ask a qualified scholar.`;
 }

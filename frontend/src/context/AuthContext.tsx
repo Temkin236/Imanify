@@ -1,166 +1,111 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  UserProfile,
-  fetchUserProfile,
-  loginRequest,
-  postDailyActivity,
-  registerRequest
-} from '../services/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { listKeys, removeKey, useStored, writeJSON, userKey } from '../lib/storage';
+import { api, ApiError, clearSession, saveSession, SESSION_KEY, type Profile, type Session } from '../services/api';
 
-interface AuthResult {
-  success: boolean;
-  error?: string;
+type SignUpResult = 'signed-in' | 'confirm-email';
+
+interface AuthValue {
+  user: Session['user'];
+  profile: Profile | null;
+  profileFailed: boolean;
+  reloadProfile: () => void;
+  logout: () => Promise<void>;
 }
 
-interface AuthContextValue {
-  user: UserProfile | null;
-  token: string | null;
-  loading: boolean;
-  isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<AuthResult>;
-  register: (email: string, password: string) => Promise<AuthResult>;
-  logout: () => void;
-  refreshProfile: () => Promise<void>;
+interface SessionValue {
+  user: Session['user'] | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<SignUpResult>;
 }
 
-const TOKEN_KEY = 'imanify_auth_token';
-const USER_KEY = 'imanify_auth_user';
+const SessionContext = createContext<SessionValue | null>(null);
+const AuthContext = createContext<AuthValue | null>(null);
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+/** Copies of server data. They are removed when the person signs out. */
+const SERVER_COPIES = ['bookmarks', 'prayers', 'profile'];
 
-function persistAuth(token: string, user: UserProfile): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
-function clearAuth(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-}
-
-function readStoredUser(): UserProfile | null {
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(raw) as UserProfile;
-  } catch {
-    return null;
-  }
-}
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const logout = useCallback(() => {
-    clearAuth();
-    setToken(null);
-    setUser(null);
-  }, []);
-
-  const refreshProfile = useCallback(async () => {
-    if (!token) {
-      return;
-    }
-
+/** Data from before accounts had separate storage goes to the first person to sign in here. */
+function adoptOldData(userId: string): void {
+  const move = (oldKey: string, name: string, convert: (value: any) => unknown) => {
+    const raw = localStorage.getItem(oldKey);
+    if (raw === null) return;
     try {
-      const profile = await fetchUserProfile(token);
-      setUser(profile);
-      persistAuth(token, profile);
+      if (listKeys(userKey(userId, name)).length === 0) writeJSON(userKey(userId, name), convert(JSON.parse(raw)));
+      localStorage.removeItem(oldKey);
     } catch {
-      logout();
+      /* unreadable old data stays where it is */
     }
-  }, [logout, token]);
+  };
+  move('calendarNotes', 'notes', (notes) => notes);
+  move('imanify_azkar_streak', 'azkar', (old) => ({ date: '', counts: {}, days: old.dates ?? [] }));
+  ['imanify_auth_token', 'imanify_auth_user', 'imanify_guest_id', 'imanify_conversation_id', 'imanify_azkar_progress']
+    .forEach((key) => localStorage.removeItem(key));
+}
 
-  useEffect(() => {
-    const storedToken = localStorage.getItem(TOKEN_KEY);
-    const storedUser = readStoredUser();
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [session] = useStored<Session | null>(SESSION_KEY, null);
+  const user = session?.user ?? null;
 
-    if (!storedToken) {
-      setLoading(false);
-      return;
-    }
-
-    setToken(storedToken);
-    setUser(storedUser);
-    setLoading(false);
+  const login = useCallback(async (email: string, password: string) => {
+    const next = await api.login({ email, password });
+    adoptOldData(next.user.id);
+    saveSession(next);
   }, []);
 
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-
-    refreshProfile();
-  }, [refreshProfile, token]);
-
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-
-    postDailyActivity(token)
-      .then(() => refreshProfile())
-      .catch(() => {
-        // Keep UX smooth even if daily activity endpoint is temporarily unavailable.
-      });
-  }, [refreshProfile, token]);
-
-  const login = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    try {
-      const payload = await loginRequest({ email, password });
-      setToken(payload.token);
-      setUser(payload.user);
-      persistAuth(payload.token, payload.user);
-      return { success: true };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Login failed'
-      };
-    }
+  const register = useCallback(async (email: string, password: string): Promise<SignUpResult> => {
+    const next = await api.register({ email, password });
+    if ('requiresEmailConfirmation' in next) return 'confirm-email';
+    adoptOldData(next.user.id);
+    saveSession(next);
+    return 'signed-in';
   }, []);
 
-  const register = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    try {
-      const payload = await registerRequest({ email, password });
-      setToken(payload.token);
-      setUser(payload.user);
-      persistAuth(payload.token, payload.user);
-      return { success: true };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Registration failed'
-      };
-    }
-  }, []);
+  // The token inside the session changes when it is refreshed. The person does not.
+  const value = useMemo(() => ({ user, login, register }), [user?.id, user?.email, login, register]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      user,
-      token,
-      loading,
-      isAuthenticated: Boolean(token && user),
-      login,
-      register,
-      logout,
-      refreshProfile,
-    }),
-    [loading, login, logout, refreshProfile, register, token, user]
+export function AuthProvider({ user, children }: { user: Session['user']; children: ReactNode }) {
+  const [profile, setProfile] = useStored<Profile | null>(userKey(user.id, 'profile'), null);
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setProfileFailed(false);
+    api.recordActivity()
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) throw error;
+      })
+      .then(() => api.profile())
+      .then((next) => { if (active) setProfile(next); })
+      .catch(() => { if (active) setProfileFailed(true); });
+    return () => { active = false; };
+  }, [user.id, attempt, setProfile]);
+
+  const logout = useCallback(async () => {
+    const remote = api.logout();
+    for (const name of SERVER_COPIES) removeKey(userKey(user.id, name));
+    clearSession();
+    await remote;
+  }, [user.id]);
+
+  const reloadProfile = useCallback(() => setAttempt((n) => n + 1), []);
+  const value = useMemo(
+    () => ({ user, profile, profileFailed, reloadProfile, logout }),
+    [user, profile, profileFailed, reloadProfile, logout]
   );
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-  return context;
+export function useSession(): SessionValue {
+  const value = useContext(SessionContext);
+  if (!value) throw new Error('useSession must be used within SessionProvider');
+  return value;
+}
+
+export function useAuth(): AuthValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth must be used within AuthProvider');
+  return value;
 }

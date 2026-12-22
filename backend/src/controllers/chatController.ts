@@ -7,14 +7,25 @@ import { NextFunction, Response } from 'express';
 import { CustomRequest, ApiResponse } from '../types.js';
 import chatService, { ChatSession } from '../services/chat/chatService.js';
 import aiService from '../services/aiService/aiService.js';
+import { getUserDataStore } from '../services/userData/index.js';
 import { AppError } from '../utils/errors.js';
+import type { ReferenceLookupResult } from '../services/islamicReferenceService.js';
 import type { AssistantMode } from '../services/aiService/promptManager.js';
 
 interface ChatRequestBody {
   message: string;
   conversationId: string;
   mode?: AssistantMode;
-  userId: string;
+}
+
+const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,80}$/;
+const CONTEXT_MESSAGES = 10;
+
+function readConversationId(value: unknown): string {
+  if (typeof value !== 'string' || !CONVERSATION_ID.test(value)) {
+    throw new AppError('A valid conversation ID is required', 400);
+  }
+  return value;
 }
 
 interface ChatResponseData {
@@ -22,6 +33,8 @@ interface ChatResponseData {
   provider: string;
   tokensUsed: number;
   responseTime: number;
+  sources: ReferenceLookupResult;
+  unverifiedCitations: string[];
   mode: AssistantMode;
 }
 
@@ -35,33 +48,20 @@ export async function sendMessage(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { message, conversationId, mode = 'islamic', userId } =
-      req.body as ChatRequestBody;
+    const { message, mode = 'islamic' } = req.body as ChatRequestBody;
 
-    // Validation
     if (!message || typeof message !== 'string' || !message.trim()) {
       throw new AppError('Message is required', 400);
     }
-
-    if (!conversationId || typeof conversationId !== 'string') {
-      throw new AppError('Conversation ID is required', 400);
-    }
-
-    if (!userId || typeof userId !== 'string') {
-      throw new AppError('User ID is required', 400);
-    }
-
     if (message.length > 5000) {
       throw new AppError('Message is too long (max 5000 characters)', 400);
     }
-
-    console.log(
-      `[Chat] Message from ${userId} in conversation ${conversationId} (mode: ${mode})`
-    );
+    const conversationId = readConversationId(req.body.conversationId);
+    const effectiveUserId = req.user!.id;
 
     // Create session
     const session: ChatSession = {
-      userId,
+      userId: effectiveUserId,
       conversationId,
       mode,
       messages: [],
@@ -74,17 +74,28 @@ export async function sendMessage(
       throw new AppError('Invalid session configuration', 400);
     }
 
-    // Process message
+    const store = getUserDataStore(req);
+    await store.ensureConversation(conversationId, mode, message.trim().slice(0, 80));
+    const history = await store.listMessages(conversationId);
+
     const result = await chatService.processMessage(
       message.trim(),
       session,
-      [] // In production, load from MongoDB
+      history.slice(-CONTEXT_MESSAGES).map((m) => ({
+        role: m.role, content: m.content, timestamp: Date.parse(m.createdAt)
+      }))
     );
 
     if (!result.success || !result.data) {
       throw new AppError(result.error || 'Failed to generate response', 503);
     }
 
+    await store.appendMessages(conversationId, [
+      { role: 'user', content: message.trim() },
+      { role: 'assistant', content: result.data.response, provider: result.data.provider }
+    ]);
+
+    res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
       data: {
@@ -92,6 +103,8 @@ export async function sendMessage(
         provider: result.data.provider,
         tokensUsed: result.data.tokensUsed,
         responseTime: result.data.responseTime,
+        sources: result.data.sources,
+        unverifiedCitations: result.data.unverifiedCitations,
         mode
       } as ChatResponseData,
       timestamp: new Date().toISOString()
@@ -167,11 +180,10 @@ export async function batchSendMessages(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { messages, conversationId, mode = 'general', userId } = req.body as {
+    const { messages, conversationId, mode = 'general' } = req.body as {
       messages: string[];
       conversationId: string;
       mode?: AssistantMode;
-      userId: string;
     };
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -182,12 +194,10 @@ export async function batchSendMessages(
       throw new AppError('Batch size limited to 10 messages', 400);
     }
 
-    console.log(
-      `[Chat] Batch request from ${userId}: ${messages.length} messages`
-    );
+    const effectiveUserId = req.user!.id;
 
     const session: ChatSession = {
-      userId,
+      userId: effectiveUserId,
       conversationId,
       mode,
       messages: [],
@@ -210,60 +220,57 @@ export async function batchSendMessages(
 }
 
 /**
- * Get conversation summary
- * GET /api/chat/conversation/:conversationId/summary
+ * List the signed-in user's conversations, newest first
+ * GET /api/chat/conversations
  */
-export async function getConversationSummary(
-  req: CustomRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function listConversations(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { conversationId } = req.params;
-
-    if (!conversationId) {
-      throw new AppError('Conversation ID is required', 400);
-    }
-
-    // In production, fetch from MongoDB
-    res.json({
-      success: true,
-      data: {
-        conversationId,
-        summary: 'Conversation summary would be fetched from MongoDB',
-        messageCount: 0,
-        duration: 0
-      },
-      timestamp: new Date().toISOString()
-    } as ApiResponse<object>);
+    const data = await getUserDataStore(req).listConversations();
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data, timestamp: new Date().toISOString() } as ApiResponse<object>);
   } catch (error) {
     next(error);
   }
 }
 
 /**
- * Get conversation history
+ * Get the messages of one conversation
  * GET /api/chat/conversation/:conversationId
  */
-export async function getConversationHistory(
-  req: CustomRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function getConversationHistory(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { conversationId } = req.params;
+    const conversationId = readConversationId(req.params.conversationId);
+    const messages = await getUserDataStore(req).listMessages(conversationId);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      success: true,
+      data: { conversationId, messages, totalMessages: messages.length },
+      timestamp: new Date().toISOString()
+    } as ApiResponse<object>);
+  } catch (error) {
+    next(error);
+  }
+}
 
-    if (!conversationId) {
-      throw new AppError('Conversation ID is required', 400);
-    }
-
-    // In production, fetch from MongoDB
+/**
+ * Summarise one conversation from its latest questions
+ * GET /api/chat/conversation/:conversationId/summary
+ */
+export async function getConversationSummary(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const conversationId = readConversationId(req.params.conversationId);
+    const messages = await getUserDataStore(req).listMessages(conversationId);
+    const times = messages.map((m) => Date.parse(m.createdAt));
+    res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
       data: {
         conversationId,
-        messages: [],
-        totalMessages: 0
+        summary: chatService.summarizeConversation(
+          messages.map((m) => ({ role: m.role, content: m.content, timestamp: Date.parse(m.createdAt) }))
+        ),
+        messageCount: messages.length,
+        duration: times.length ? times[times.length - 1] - times[0] : 0
       },
       timestamp: new Date().toISOString()
     } as ApiResponse<object>);
@@ -273,29 +280,20 @@ export async function getConversationHistory(
 }
 
 /**
- * Delete conversation
+ * Delete a conversation and its messages
  * DELETE /api/chat/conversation/:conversationId
  */
-export async function deleteConversation(
-  req: CustomRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function deleteConversation(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { conversationId } = req.params;
-
-    if (!conversationId) {
-      throw new AppError('Conversation ID is required', 400);
-    }
-
-    // In production, delete from MongoDB
+    const conversationId = readConversationId(req.params.conversationId);
+    const deleted = await getUserDataStore(req).deleteConversation(conversationId);
+    if (!deleted) throw new AppError('Conversation not found', 404);
     res.json({
       success: true,
-      data: { conversationId, deleted: true },
+      data: { conversationId, deleted },
       timestamp: new Date().toISOString()
     } as ApiResponse<object>);
   } catch (error) {
     next(error);
   }
 }
-

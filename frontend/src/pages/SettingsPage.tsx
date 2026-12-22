@@ -1,0 +1,90 @@
+import { LogOut, Trash2 } from 'lucide-react';
+import { InstallButton } from '../components/InstallButton';
+import { PlaceBar } from '../components/PlaceBar';
+import { PrayerMethod } from '../components/PrayerMethod';
+import { Button, Choice, Notice, PageHeader, Section, Switch, useFeedback } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { usePreferences, type Translation } from '../context/PreferencesContext';
+import { useWorship } from '../context/WorshipContext';
+import { useInstall } from '../hooks/useInstall';
+import { useReminderToggle } from '../hooks/useReminderToggle';
+import { useI18n } from '../i18n';
+import { LANGUAGES } from '../i18n/languages';
+import { listKeys, removeKey, userKey } from '../lib/storage';
+import { formatHijri, toHijri } from '../services/hijri';
+
+const LOCAL_DATA = ['azkar', 'ramadan', 'notes', 'reflections', 'lastRead', 'conversation'];
+
+export default function SettingsPage() {
+  const { t, language } = useI18n();
+  const { user, logout } = useAuth();
+  const { prefs, update, theme, toggleTheme } = usePreferences();
+  const { schedule } = useWorship();
+  const { toast, confirm } = useFeedback();
+  const reminders = useReminderToggle();
+  const { state } = useInstall();
+
+  const clearDevice = async () => {
+    if (!(await confirm({ title: t('settings.clear'), message: t('settings.clearConfirm'), action: t('settings.clear') }))) return;
+    for (const name of LOCAL_DATA) removeKey(userKey(user.id, name));
+    listKeys('times:').forEach(removeKey);
+    toast(t('settings.cleared'));
+  };
+
+  return (
+    <>
+      <PageHeader title={t('nav.settings')} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Section title={t('settings.look')}>
+          <Switch label={t('settings.light')} hint={t('settings.lightHint')} checked={theme === 'light'} onChange={toggleTheme} />
+          <div className="border-t border-line py-3">
+            <p className="mb-1 font-semibold">{t('settings.textSize')}</p>
+            <Choice label={t('settings.textSize')} value={prefs.textScale} onChange={(textScale) => update({ textScale })}
+              options={[{ value: 1, label: t('settings.normal') }, { value: 1.125, label: t('settings.large') }, { value: 1.25, label: t('settings.larger') }]} />
+          </div>
+          <div className="border-t border-line"><Switch label={t('settings.motion')} hint={t('settings.motionHint')} checked={prefs.reduceMotion} onChange={(reduceMotion) => update({ reduceMotion })} /></div>
+        </Section>
+
+        <Section title={t('settings.languages')}>
+          <p className="mb-1 font-semibold">{t('settings.language')}</p>
+          <Choice label={t('settings.language')} value={prefs.language} options={LANGUAGES} onChange={(next) => update({ language: next })} />
+          <p className="mt-3 mb-1 font-semibold">{t('quran.translation')}</p>
+          <Choice<Translation> label={t('quran.translation')} value={prefs.translation} onChange={(translation) => update({ translation })}
+            options={[{ value: 'en', label: 'English' }, { value: 'am', label: 'አማርኛ' }, { value: 'both', label: t('quran.both') }, { value: 'none', label: t('quran.arabicOnly') }]} />
+        </Section>
+
+        <Section title={t('prayer.settings')}>
+          <PlaceBar />
+          <PrayerMethod />
+          <div className="mt-3 border-t border-line"><Switch label={t('settings.hour12')} checked={prefs.hour12} onChange={(hour12) => update({ hour12 })} /></div>
+          <div className="border-t border-line pt-3">
+            <p className="font-semibold">{t('settings.hijri')}</p>
+            <p className="mb-1 text-sm text-muted">{t('settings.hijriHint', { date: formatHijri(toHijri(schedule.todayKey, prefs.hijriAdjust), language) })}</p>
+            <Choice label={t('settings.hijri')} value={prefs.hijriAdjust} onChange={(hijriAdjust) => update({ hijriAdjust })}
+              options={[-2, -1, 0, 1, 2].map((value) => ({ value, label: value > 0 ? `+${value}` : String(value) }))} />
+          </div>
+        </Section>
+
+        <Section title={t('settings.app')}>
+          {reminders.supported
+            ? <Switch label={t('settings.reminders')} hint={t('reminder.limit')} checked={reminders.on} onChange={() => void reminders.toggle()} />
+            : <Notice>{t('reminder.unsupported')}</Notice>}
+          <div className="border-t border-line"><Switch label={t('settings.ramadan')} hint={t('settings.ramadanHint')} checked={prefs.ramadanTools} onChange={(ramadanTools) => update({ ramadanTools })} /></div>
+          <div className="border-t border-line pt-4">{state === 'installed' ? <p className="text-success">{t('install.isInstalled')}</p> : <InstallButton />}</div>
+        </Section>
+
+        <Section title={t('settings.privacy')} className="lg:col-span-2">
+          <ul className="list-disc space-y-2 ps-5">
+            <li>{t('privacy.account')}</li><li>{t('privacy.device')}</li><li>{t('privacy.place')}</li><li>{t('privacy.ai')}</li>
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+            <Button variant="danger" onClick={() => void clearDevice()}><Trash2 size={18} aria-hidden />{t('settings.clear')}</Button>
+            <Button variant="secondary" onClick={async () => {
+              if (await confirm({ title: t('auth.logout'), message: t('auth.logoutConfirm'), action: t('auth.logout') })) await logout();
+            }}><LogOut size={18} aria-hidden />{t('auth.logout')}</Button>
+          </div>
+        </Section>
+      </div>
+    </>
+  );
+}

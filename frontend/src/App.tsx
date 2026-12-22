@@ -1,106 +1,80 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Layout } from './components/Layout';
-import { Home } from './components/Home';
-import { QuranReader } from './components/QuranReader';
-import { Azkar } from './components/Azkar';
-import { Chatbot } from './components/Chatbot';
-import { RamadanHub } from './components/RamadanHub';
-import { Calendar } from './components/Calendar';
-import { Settings } from './components/Settings';
-import { PrayerQibla } from './components/PrayerQibla';
-import { AuthPage } from './components/auth/AuthPage';
-import { Profile } from './components/Profile';
-import { ProtectedView } from './components/auth/ProtectedView';
-import { useAuth } from './context/AuthContext';
-import { useTheme } from './context/ThemeContext';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppShell } from './components/layout/AppShell';
+import { UpdatePrompt } from './components/PwaStatus';
+import { Button, FeedbackProvider, Loading, Notice } from './components/ui';
+import { AuthProvider, SessionProvider, useSession } from './context/AuthContext';
+import { PreferencesProvider } from './context/PreferencesContext';
+import { WorshipProvider } from './context/WorshipContext';
+import { I18nProvider, useI18n } from './i18n';
+import { RouterProvider, useRouter, type Tab } from './lib/router';
+import { AuthPage } from './pages/AuthPage';
 
-function LoadingScreen() {
-  const { isDarkMode } = useTheme();
+type Screen = Exclude<Tab, 'login' | 'register'>;
+
+const SCREENS: Record<Screen, ComponentType> = {
+  home: lazy(() => import('./pages/HomePage')),
+  quran: lazy(() => import('./pages/QuranPage')),
+  azkar: lazy(() => import('./pages/AzkarPage')),
+  prayer: lazy(() => import('./pages/PrayerPage')),
+  chat: lazy(() => import('./pages/ChatPage')),
+  ramadan: lazy(() => import('./pages/RamadanPage')),
+  calendar: lazy(() => import('./pages/CalendarPage')),
+  profile: lazy(() => import('./pages/ProfilePage')),
+  settings: lazy(() => import('./pages/SettingsPage')),
+  about: lazy(() => import('./pages/AboutPage'))
+};
+
+function ScreenError() {
+  const { t } = useI18n();
   return (
-    <div className={`min-h-screen flex items-center justify-center ${isDarkMode ? 'text-white/70 bg-islamic-green-950' : 'text-islamic-green-800/70 light-sky-gradient'}`}>
-      Loading Imanify...
+    <div className="space-y-3 py-10">
+      <Notice kind="error">{t('common.screenFailed')}</Notice>
+      <Button onClick={() => window.location.reload()}>{t('update.reload')}</Button>
     </div>
   );
 }
 
-export default function App() {
-  const { isAuthenticated, loading, logout, user } = useAuth();
-  const [activeTab, setActiveTab] = useState('home');
-  const [isRamadanMode, setIsRamadanMode] = useState(true); // Default to true for the user's focus
-
-  const isAuthScreen = activeTab === 'login' || activeTab === 'register';
-
-  const protectedTabs = useMemo(
-    () => ['home', 'quran', 'azkar', 'prayer', 'chat', 'ramadan', 'calendar', 'settings', 'profile'],
-    []
-  );
+function Screens() {
+  const { t } = useI18n();
+  const { user } = useSession();
+  const { tab, navigate } = useRouter();
+  const isAuthTab = tab === 'login' || tab === 'register';
 
   useEffect(() => {
-    if (loading) {
-      return;
-    }
+    if (user && isAuthTab) navigate('home', {}, { replace: true });
+    if (!user) document.title = `${t(tab === 'register' ? 'auth.register' : 'auth.login')} · Imanify`;
+  }, [user, isAuthTab, tab, navigate, t]);
 
-    if (!isAuthenticated) {
-      setActiveTab('login');
-      return;
-    }
-
-    if (isAuthScreen) {
-      setActiveTab('home');
-    }
-  }, [isAuthenticated, isAuthScreen, loading]);
-
-  const renderContent = () => {
-    if (activeTab === 'login') {
-      return <AuthPage mode="login" onSwitchMode={() => setActiveTab('register')} onSuccess={() => setActiveTab('home')} />;
-    }
-
-    if (activeTab === 'register') {
-      return <AuthPage mode="register" onSwitchMode={() => setActiveTab('login')} onSuccess={() => setActiveTab('home')} />;
-    }
-
-    if (!isAuthenticated && protectedTabs.includes(activeTab)) {
-      setActiveTab('login');
-      return null;
-    }
-
-    switch (activeTab) {
-      case 'home':
-        return <Home setActiveTab={setActiveTab} isRamadanMode={isRamadanMode} streak={user?.streak ?? 0} />;
-      case 'quran':
-        return <QuranReader />;
-      case 'azkar':
-        return <Azkar isRamadanMode={isRamadanMode} />;
-      case 'prayer':
-        return <PrayerQibla />;
-      case 'chat':
-        return <Chatbot />;
-      case 'ramadan':
-        return <RamadanHub />;
-      case 'calendar':
-        return <Calendar />;
-      case 'profile':
-        return <Profile />;
-      case 'settings':
-        return <Settings isRamadanMode={isRamadanMode} setIsRamadanMode={setIsRamadanMode} onLogout={logout} />;
-      default:
-        return <Home setActiveTab={setActiveTab} isRamadanMode={isRamadanMode} streak={user?.streak ?? 0} />;
-    }
-  };
-
-  if (loading) {
-    return <LoadingScreen />;
-  }
-
-  if (isAuthScreen || !isAuthenticated) {
-    return <>{renderContent()}</>;
-  }
-
+  // The address stays as it was, so a shared link opens the right screen after sign-in.
+  if (!user) return <AuthPage />;
+  const Screen = SCREENS[isAuthTab ? 'home' : tab];
   return (
-    <ProtectedView onUnauthenticated={() => setActiveTab('login')}>
-      <Layout activeTab={activeTab} setActiveTab={setActiveTab} isRamadanMode={isRamadanMode}>
-        {renderContent()}
-      </Layout>
-    </ProtectedView>
+    <AuthProvider key={user.id} user={user}>
+      <WorshipProvider>
+        <AppShell>
+          <ErrorBoundary resetKey={tab} fallback={<ScreenError />}>
+            <Suspense fallback={<Loading lines={4} />}><Screen /></Suspense>
+          </ErrorBoundary>
+        </AppShell>
+      </WorshipProvider>
+    </AuthProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <PreferencesProvider>
+      <I18nProvider>
+        <FeedbackProvider>
+          <RouterProvider>
+            <SessionProvider>
+              <Screens />
+              <UpdatePrompt />
+            </SessionProvider>
+          </RouterProvider>
+        </FeedbackProvider>
+      </I18nProvider>
+    </PreferencesProvider>
   );
 }

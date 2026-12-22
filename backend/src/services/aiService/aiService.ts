@@ -261,7 +261,7 @@ class UnifiedAIService {
       console.log(
         `[AIService] Cache cleanup: ${this.responseCache.size} entries remaining`
       );
-    }, 60 * 60 * 1000);
+    }, 60 * 60 * 1000).unref();
   }
 
   // ============= UTILITIES =============

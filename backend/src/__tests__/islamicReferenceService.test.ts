@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import islamicRefService, {
+import {
   lookupReferences,
   formatQuranCitation,
   formatHadithCitation,
-  formatReferencesForUser,
   formatReferencesForAI
 } from '../services/islamicReferenceService.js';
 
