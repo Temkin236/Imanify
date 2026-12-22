@@ -10,11 +10,16 @@ import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import { ApiResponse } from './types.js';
 import { errorHandler } from './utils/errorHandler.js';
+import { AppError } from './utils/errors.js';
 
 const app: Express = express();
 
 // Disable express identification
 app.disable('x-powered-by');
+
+// Render and Vercel sit one proxy in front of us. Without this, every visitor
+// shares the proxy's IP address and therefore one rate limit.
+app.set('trust proxy', 1);
 
 // Security Headers Middleware
 app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -37,7 +42,7 @@ app.use(cors({
     if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
       return callback(null, true);
     }
-    return callback(new Error('CORS policy: Not allowed by Access-Control-Allow-Origin'));
+    return callback(new AppError('Origin not allowed', 403));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -57,8 +62,7 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Too many authentication attempts, please try again later.',
-    timestamp: new Date().toISOString()
+    error: 'Too many authentication attempts, please try again later.'
   }
 });
 
@@ -69,8 +73,7 @@ export const chatLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Too many chat requests, please slow down.',
-    timestamp: new Date().toISOString()
+    error: 'Too many chat requests, please slow down.'
   }
 });
 
@@ -94,15 +97,19 @@ app.get('/api', (_req: Request, res: Response) => {
         health: '/api/health',
         authLogin: 'POST /api/auth/login',
         authRegister: 'POST /api/auth/register',
+        authRefresh: 'POST /api/auth/refresh',
         authLogout: 'POST /api/auth/logout',
         userProfile: 'GET /api/user/profile',
         userActivity: 'POST /api/user/activity',
+        userPrayers: 'GET /api/user/prayers?from=YYYY-MM-DD&to=YYYY-MM-DD',
+        userBookmarks: 'GET /api/user/bookmarks',
         quranAyah: '/api/quran/:surah/:ayah',
         azkarAll: '/api/azkar',
         azkarCategory: '/api/azkar/:category',
         prayerByCity: '/api/prayer?city=Addis%20Ababa',
         qibla: '/api/qibla?lat=9.03&lon=38.74',
-        chat: 'POST /api/chat/send'
+        chat: 'POST /api/chat/send',
+        conversations: 'GET /api/chat/conversations'
       }
     },
     timestamp: new Date().toISOString()

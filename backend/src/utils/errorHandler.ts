@@ -17,7 +17,20 @@ export function errorHandler(
     return;
   }
 
-  const message = error instanceof Error ? error.message : 'Internal server error';
+  // body-parser reports malformed or oversized JSON with a 4xx status.
+  const status = (error as { status?: number } | null)?.status;
+  if (status && status >= 400 && status < 500) {
+    res.status(status).json({
+      success: false,
+      error: 'The request could not be read',
+      timestamp: new Date().toISOString()
+    } as ApiResponse<null>);
+    return;
+  }
+
+  console.error('[Server] Unhandled error:', error);
+  const message =
+    process.env.NODE_ENV !== 'production' && error instanceof Error ? error.message : 'Internal server error';
   res.status(500).json({
     success: false,
     error: message,
