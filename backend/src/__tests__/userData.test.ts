@@ -72,6 +72,62 @@ describe('User data API ownership', () => {
     expect((await call(a, 'GET', path)).json.data.messages).toEqual([]);
   });
 
+  it('keeps the reading place and settings apart, and saves each on its own', async () => {
+    const quranProgress = { surah: 2, ayah: 30, at: '2026-01-02T03:04:05.000Z' };
+    expect((await call(a, 'PUT', '/api/user/state', { quranProgress })).status).toBe(200);
+    expect((await call(a, 'PUT', '/api/user/state', { settings: { language: 'ar' } })).status).toBe(200);
+    expect((await call(a, 'GET', '/api/user/state')).json.data).toEqual({ quranProgress, settings: { language: 'ar' } });
+    expect((await call(b, 'GET', '/api/user/state')).json.data).toEqual({ quranProgress: null, settings: null });
+  });
+
+  it('refuses invalid state', async () => {
+    const invalid: object[] = [
+      {}, { quranProgress: { surah: 115, ayah: 1, at: '2026-01-01' } }, { quranProgress: null }, { settings: [] },
+      { settings: { place: { latitude: 9 } } }, { settings: { language: 'xx' } }, { settings: { toString: 'x' } }
+    ];
+    for (const body of invalid) {
+      expect((await call(a, 'PUT', '/api/user/state', body)).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it('exports the caller\'s data and nobody else\'s', async () => {
+    const mine = await call(a, 'GET', '/api/user/export');
+    expect(mine.headers.get('cache-control')).toBe('no-store');
+    expect(mine.json.data.bookmarks).toMatchObject([{ surah: 2, ayah: 255 }]);
+    expect((await call(b, 'GET', '/api/user/export')).json.data).toMatchObject({ bookmarks: [], prayers: [], conversations: [] });
+    expect((await call('', 'GET', '/api/user/export')).status).toBe(401);
+  });
+
+  it('changes a password only with the current one, and ends other sessions', async () => {
+    const person = await register('change');
+    const { email } = person.user;
+    const other = (await call('', 'POST', '/api/auth/login', { email, password: 'long-enough-1' })).json.data.token;
+    const change = (currentPassword: string, newPassword: string) =>
+      call(person.token, 'POST', '/api/auth/change-password', { currentPassword, newPassword });
+    expect((await change('wrong-password', 'long-enough-2')).status).toBe(403);
+    expect((await change('long-enough-1', 'short')).status).toBe(400);
+    const done = await change('long-enough-1', 'long-enough-2');
+    expect(done.status).toBe(200);
+    expect((await call(other, 'GET', '/api/user/profile')).status).toBe(401);
+    expect((await call(done.json.data.token, 'GET', '/api/user/profile')).status).toBe(200);
+    expect((await call('', 'POST', '/api/auth/login', { email, password: 'long-enough-1' })).status).toBe(401);
+  });
+
+  it('deletes an account only with its password, and leaves nothing behind', async () => {
+    const person = await register('leaving');
+    await call(person.token, 'PUT', '/api/user/bookmarks/1/1', {});
+    expect((await call(person.token, 'DELETE', '/api/auth/account', {})).status).toBe(400);
+    expect((await call(person.token, 'DELETE', '/api/auth/account', { password: 'wrong-password' })).status).toBe(403);
+    expect((await call(person.token, 'DELETE', '/api/auth/account', { password: 'long-enough-1' })).status).toBe(200);
+    expect((await call(person.token, 'GET', '/api/user/bookmarks')).status).toBe(401);
+    expect((await call('', 'POST', '/api/auth/login', { email: person.user.email, password: 'long-enough-1' })).status).toBe(401);
+    expect((await call(a, 'GET', '/api/user/bookmarks')).json.data).toHaveLength(1);
+  });
+
+  it('says that a password reset is unavailable when nothing can send the email', async () => {
+    expect((await call('', 'POST', '/api/auth/forgot-password', { email: 'x@example.com' })).status).toBe(503);
+  });
+
   it('has no refresh tokens in local development and rejects invented ones', async () => {
     expect((await register('refresh')).refreshToken).toBeNull();
     expect((await call('', 'POST', '/api/auth/refresh', { refreshToken: 'nope' })).status).toBe(401);

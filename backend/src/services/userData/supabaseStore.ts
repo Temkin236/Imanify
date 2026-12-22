@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../utils/errors.js';
 import type {
-  Bookmark, Conversation, PrayerDay, Profile, StoredMessage, UserDataStore
+  Bookmark, Conversation, PrayerDay, Profile, StoredMessage, UserDataStore, UserExport, UserState
 } from './types.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -11,6 +11,22 @@ function check(error: PostgrestError | null, action: string): void {
   if (!error) return;
   console.error(`[UserData] ${action} failed:`, error.code, error.message);
   throw new AppError('Your data could not be saved or loaded right now. Please try again.', 503);
+}
+
+/** The API answers with at most 1,000 rows, so long lists are read in pages. */
+const PAGE = 500;
+
+async function readAll<T>(
+  action: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: PostgrestError | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    check(error, action);
+    rows.push(...((data ?? []) as T[]));
+    if ((data ?? []).length < PAGE) return rows;
+  }
 }
 
 /** PostgreSQL store. Filters by user id as well as relying on RLS. */
@@ -177,5 +193,47 @@ export class SupabaseUserDataStore implements UserDataStore {
       .select('id');
     check(error, 'delete conversation');
     return (data ?? []).length > 0;
+  }
+
+  async getState(): Promise<UserState> {
+    const { data, error } = await this.db
+      .from('user_state')
+      .select('quran_progress, settings')
+      .eq('user_id', this.userId)
+      .maybeSingle();
+    check(error, 'load state');
+    return { quranProgress: data?.quran_progress ?? null, settings: data?.settings ?? null };
+  }
+
+  async saveState(change: Partial<UserState>): Promise<void> {
+    const { error } = await this.db.from('user_state').upsert({
+      user_id: this.userId,
+      // Columns that are left out keep their value.
+      ...(change.quranProgress !== undefined && { quran_progress: change.quranProgress }),
+      ...(change.settings !== undefined && { settings: change.settings }),
+      updated_at: new Date().toISOString()
+    });
+    check(error, 'save state');
+  }
+
+  async exportAll(): Promise<UserExport> {
+    const mine = (table: string, columns: string, order: string) => (from: number, to: number) =>
+      this.db.from(table).select(columns).eq('user_id', this.userId).order(order).range(from, to);
+
+    const [profile, state, prayers, bookmarks, conversations] = await Promise.all([
+      this.getProfile(),
+      this.getState(),
+      readAll<PrayerDay>('export prayers', mine('prayer_tracking', 'date, fajr, dhuhr, asr, maghrib, isha', 'date')),
+      readAll<Bookmark>('export bookmarks', mine('quran_bookmarks', 'surah, ayah, note, createdAt:created_at', 'id')),
+      readAll<Conversation>('export conversations', mine('conversations', 'id, title, mode, updatedAt:updated_at', 'id'))
+    ]);
+    const withMessages: UserExport['conversations'] = [];
+    for (const conversation of conversations) {
+      const messages = await readAll<StoredMessage>('export messages', (from, to) =>
+        this.db.from('chat_messages').select('role, content, provider, createdAt:created_at')
+          .eq('conversation_id', conversation.id).order('created_at').range(from, to));
+      withMessages.push({ ...conversation, messages });
+    }
+    return { profile, state, prayers, bookmarks, conversations: withMessages };
   }
 }

@@ -1,5 +1,5 @@
 import { NextFunction, Response } from 'express';
-import { getUserDataStore, PRAYER_NAMES, PrayerDay } from '../services/userData/index.js';
+import { getUserDataStore, PRAYER_NAMES, PrayerDay, UserState } from '../services/userData/index.js';
 import { CustomRequest } from '../types.js';
 import { AppError } from '../utils/errors.js';
 import { calculateStreakStatus } from '../utils/streakHelper.js';
@@ -91,3 +91,47 @@ export const deleteBookmark = respond(async (req) => {
   await getUserDataStore(req).deleteBookmark(surah, ayah);
   return { deleted: true };
 });
+
+/** Settings that follow the account. The place and permissions stay on the device. */
+const SETTINGS: Record<string, (value: unknown) => boolean> = {
+  language: (v) => ['en', 'am', 'ar'].includes(v as string),
+  translation: (v) => ['en', 'am', 'both', 'none'].includes(v as string),
+  method: (v) => [1, 2, 3, 4, 5].includes(v as number),
+  school: (v) => v === 'standard' || v === 'hanafi',
+  theme: (v) => v === 'dark' || v === 'light',
+  hour12: (v) => typeof v === 'boolean',
+  ramadanTools: (v) => typeof v === 'boolean',
+  reduceMotion: (v) => typeof v === 'boolean',
+  hijriAdjust: (v) => [-2, -1, 0, 1, 2].includes(v as number),
+  textScale: (v) => typeof v === 'number' && v >= 1 && v <= 2,
+  quranScale: (v) => typeof v === 'number' && v >= 0.5 && v <= 3
+};
+
+export const getState = respond((req) => getUserDataStore(req).getState());
+
+export const putState = respond(async (req) => {
+  const { quranProgress, settings } = (req.body ?? {}) as Record<string, any>;
+  const change: Partial<UserState> = {};
+  if (quranProgress !== undefined) {
+    const { surah, ayah, at } = quranProgress ?? {};
+    const valid = Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(ayah) && ayah >= 1 && ayah <= 286
+      && typeof at === 'string' && at.length <= 40 && !Number.isNaN(Date.parse(at));
+    if (!valid) throw new AppError('Invalid reading place', 400);
+    change.quranProgress = { surah, ayah, at };
+  }
+  if (settings !== undefined) {
+    if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) throw new AppError('Invalid settings', 400);
+    for (const [name, value] of Object.entries(settings)) {
+      if (!Object.keys(SETTINGS).includes(name) || !SETTINGS[name](value)) throw new AppError('Invalid settings', 400);
+    }
+    change.settings = settings;
+  }
+  if (Object.keys(change).length === 0) throw new AppError('Nothing to save', 400);
+  await getUserDataStore(req).saveState(change);
+  return { saved: true };
+});
+
+export const getExport = respond(async (req) => ({
+  exportedAt: new Date().toISOString(),
+  ...(await getUserDataStore(req).exportAll())
+}));

@@ -106,3 +106,14 @@ export function updateUser(
   save();
   return user;
 }
+
+export function setPassword(email: string, password: string): void {
+  const user = getUser(email);
+  if (!user) return;
+  user.password = hashPassword(password);
+  save();
+}
+
+export function deleteUser(email: string): void {
+  if (load().delete(email.trim().toLowerCase())) save();
+}

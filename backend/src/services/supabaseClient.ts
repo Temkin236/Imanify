@@ -16,6 +16,10 @@ export function isSupabaseConfigured(): boolean {
   return getSettings() !== null;
 }
 
+export function hasAnonKey(): boolean {
+  return getSettings()?.anonKey !== undefined;
+}
+
 /**
  * A fresh client for one auth call.
  *
