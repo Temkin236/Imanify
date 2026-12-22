@@ -4,3 +4,5 @@ frontend/dev-dist/
 # Account data and backups
 **/users.json
 **/users.backup.json
+test-results/
+playwright-report/
