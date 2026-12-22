@@ -146,6 +146,7 @@ export function SurahReader({ surahId, startAyah, startPlaying }: {
       {failed && <Notice kind="error" onRetry={() => setAttempt((n) => n + 1)}>{t(navigator.onLine ? 'quran.failed' : 'quran.notSavedOffline')}</Notice>}
       {!failed && ayahs.length === 0 && <Loading lines={5} />}
 
+      {ayahs[0]?.opening && <p lang="ar" className="quran-text mb-4 text-3xl" style={{ textAlign: 'center' }}>{ayahs[0].opening}</p>}
       <ol ref={list} className="space-y-3">
         {ayahs.map((ayah) => {
           const saved = bookmarks.some((b) => b.surah === surahId && b.ayah === ayah.number);

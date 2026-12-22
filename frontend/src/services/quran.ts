@@ -8,6 +8,8 @@ export interface Ayah {
   /** Position in the surah. */
   number: number;
   arabic: string;
+  /** The Basmala that opens a surah without being part of its first ayah. */
+  opening?: string;
   english: string;
   amharic: string | null;
   audioUrl: string;
@@ -19,6 +21,21 @@ interface Edition {
 }
 
 const EDITIONS = ['quran-uthmani', 'en.sahih', 'am.sadiq'] as const;
+
+/** Compared without vowel marks, whose order and spelling vary between surahs. */
+const BASMALA = 'بسم ٱلله ٱلرحمن ٱلرحيم';
+
+/**
+ * The service puts the Basmala in front of ayah 1. It is an ayah of its own only in
+ * Al-Fatihah, so elsewhere it is separated, with every letter kept.
+ */
+export function splitOpening(surah: number, ayah: number, text: string): { opening?: string; arabic: string } {
+  const clean = text.replace(/^\ufeff/, '');
+  const words = clean.split(' ');
+  const opening = words.slice(0, 4).join(' ');
+  const separate = surah > 1 && ayah === 1 && words.length > 4 && opening.replace(/\p{M}/gu, '') === BASMALA;
+  return separate ? { opening, arabic: words.slice(4).join(' ') } : { arabic: clean };
+}
 
 /** Text exactly as alquran.cloud supplies it: Uthmani script, Saheeh International, Sadiq & Sani. */
 export async function fetchSurah(id: number, signal?: AbortSignal): Promise<Ayah[]> {
@@ -33,7 +50,7 @@ export async function fetchSurah(id: number, signal?: AbortSignal): Promise<Ayah
   const matched = amharic?.ayahs.length === arabic.ayahs.length ? amharic : null;
   return arabic.ayahs.map((ayah, i) => ({
     number: ayah.numberInSurah,
-    arabic: ayah.text,
+    ...splitOpening(id, ayah.numberInSurah, ayah.text),
     english: english.ayahs[i].text,
     amharic: matched?.ayahs[i].text ?? null,
     audioUrl: `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayah.number}.mp3`

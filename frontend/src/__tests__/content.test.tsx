@@ -10,7 +10,7 @@ import { am } from '../i18n/am';
 import { ar } from '../i18n/ar';
 import { en } from '../i18n/en';
 import { hrefFor, parseRoute } from '../lib/router';
-import { isAyah, searchSurahs, SURAHS } from '../services/quran';
+import { isAyah, searchSurahs, splitOpening, SURAHS } from '../services/quran';
 
 describe('translations', () => {
   const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
@@ -50,6 +50,20 @@ describe('Quran data', () => {
     expect(searchSurahs('yasin').map((s) => s.id)).toContain(36);
     expect(searchSurahs('')).toHaveLength(114);
     expect(searchSurahs('zzzz')).toHaveLength(0);
+  });
+
+  it('separates the opening Basmala without changing a letter', () => {
+    // First ayahs exactly as alquran.cloud sent them on 22 December 2026.
+    const cow = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الٓمٓ';
+    const power = 'بِّسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ إِنَّآ أَنزَلْنَٰهُ فِى لَيْلَةِ ٱلْقَدْرِ';
+    expect(splitOpening(2, 1, cow)).toEqual({ opening: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', arabic: 'الٓمٓ' });
+    for (const [surah, text] of [[2, cow], [97, power]] as const) {
+      const { opening, arabic } = splitOpening(surah, 1, text);
+      expect(`${opening} ${arabic}`).toBe(text);
+    }
+    // It is ayah 1 of Al-Fatihah, and At-Tawbah has none.
+    expect(splitOpening(1, 1, '\ufeffبِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ').opening).toBeUndefined();
+    expect(splitOpening(9, 1, 'بَرَآءَةٌۭ مِّنَ ٱللَّهِ وَرَسُولِهِۦٓ إِلَى ٱلَّذِينَ عَٰهَدتُّم مِّنَ ٱلْمُشْرِكِينَ').opening).toBeUndefined();
   });
 
   it('gives daily content a source', () => {
