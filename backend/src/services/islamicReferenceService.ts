@@ -33,10 +33,10 @@ export function tokenize(text: string): string[] {
 
 function detectTopic(message: string): string | null {
   const lower = message.toLowerCase();
-  if (/\b(anxious|anxiety|worried|worry|stress(ed)?|overwhelm(ed|ing)?)\b|ጭንቀት|قلق/.test(lower)) return 'anxious';
-  if (/\b(grateful|gratitude|shukr|thankful)\b|ምስጋና|شكر/.test(lower)) return 'grateful';
-  if (/\b(sad|sadness|grief|grieving|depressed|depression|sorrow|crying)\b|ሐዘን|حزين/.test(lower)) return 'sad';
-  if (/\b(lost|guidance|confused|hidayah)\b|መመሪያ|هداية/.test(lower)) return 'lost';
+  if (/\b(anxious|anxiety|worried|worry|stress(ed)?|overwhelm(ed|ing)?)\b|ጭንቀት|ተጨን|ተጨነ|قلق|قلِق|خائف/.test(lower)) return 'anxious';
+  if (/\b(grateful|gratitude|shukr|thankful)\b|ምስጋና|አመሰግ|شكر|ممتن/.test(lower)) return 'grateful';
+  if (/\b(sad|sadness|grief|grieving|depressed|depression|sorrow|crying)\b|ሐዘን|ሀዘን|አዝኛ|አዝኜ|حزين|حزن/.test(lower)) return 'sad';
+  if (/\b(lost|guidance|confused|hidayah)\b|መመሪያ|ቅን መንገድ|هداية|ضائع|تائه/.test(lower)) return 'lost';
   if (/\b(ramadan|fast|fasting|iftar|suhoor|sawm)\b|ረመዳን|ጾም|رمضان|صيام/.test(lower)) return 'ramadan';
   if (/\b(prayer|prayers|pray|salah|salat|namaz)\b|ሶላት|صلاة/.test(lower)) return 'prayer';
   if (/\b(protect|protection|evil eye)\b|ጥበቃ|حماية/.test(lower)) return 'protection';
@@ -137,7 +137,7 @@ export function formatHadithCitation(ref: HadithReference): string {
 
 export function formatReferencesForAI(refs: ReferenceLookupResult): string {
   const parts: string[] = [
-    'VERIFIED ISLAMIC SOURCES — You MUST cite these exact references in your answer. Do NOT invent or alter ayah numbers or hadith sources.'
+    'VERIFIED ISLAMIC SOURCES. Cite only the ones that answer the question, exactly as written. Do not invent or alter ayah numbers or hadith sources.'
   ];
 
   if (refs.quran.length > 0) {

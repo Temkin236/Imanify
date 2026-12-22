@@ -30,18 +30,26 @@ export interface ChatSession {
   updatedAt: number;
 }
 
+export interface ChatAnswer {
+  response: string;
+  provider: string;
+  tokensUsed: number;
+  responseTime: number;
+  /** True when no AI could answer and this text comes from the reference library. */
+  fallback: boolean;
+  /** True when the AI reached its length limit before it was finished. */
+  cutShort: boolean;
+  /** Curated references that were matched to the question. */
+  sources: ReferenceLookupResult;
+  /** Citations in the answer that did not come from those references. */
+  unverifiedCitations: string[];
+}
+
+export type ChatEvent = { type: 'text'; text: string } | { type: 'done'; answer: ChatAnswer };
+
 export interface ChatServiceResponse {
   success: boolean;
-  data?: {
-    response: string;
-    provider: string;
-    tokensUsed: number;
-    responseTime: number;
-    /** Curated references that were matched to the question. */
-    sources: ReferenceLookupResult;
-    /** Citations in the answer that did not come from those references. */
-    unverifiedCitations: string[];
-  };
+  data?: ChatAnswer;
   error?: string;
 }
 
@@ -50,93 +58,67 @@ class ChatService {
   private maxTokensPerRequest = 4000;
 
   /**
-   * Process user message and generate AI response
+   * Streams an answer, then its sources and any citations that need checking.
+   * When no provider can answer, the reference library does, and says so.
+   * Throws when an answer breaks off in the middle or the reader has left.
+   */
+  async *streamMessage(
+    userMessage: string,
+    session: ChatSession,
+    contextMessages: ChatMessage[] = [],
+    signal?: AbortSignal
+  ): AsyncGenerator<ChatEvent> {
+    const started = Date.now();
+    const grounded = session.mode === 'islamic' || session.mode === 'general';
+    const ragContext = grounded ? await ragService.getContext(userMessage) : null;
+    const sources: ReferenceLookupResult = grounded
+      ? islamicRefService.lookupReferences(userMessage)
+      : { quran: [], hadith: [] };
+    const messages = this.buildContextMessages(contextMessages, userMessage, session.mode, ragContext);
+    const answer: ChatAnswer = {
+      response: '', provider: '', tokensUsed: 0, responseTime: 0, fallback: false, cutShort: false,
+      sources, unverifiedCitations: []
+    };
+
+    try {
+      for await (const event of aiService.streamAnswer(messages, session.mode, signal)) {
+        if (event.type === 'text') {
+          answer.response += event.text;
+          yield event;
+        } else {
+          Object.assign(answer, { provider: event.provider, tokensUsed: event.tokensUsed, cutShort: event.cutShort });
+        }
+      }
+      answer.unverifiedCitations = findUnverifiedCitations(answer.response, sources);
+    } catch (error) {
+      if (signal?.aborted || answer.response) throw error;
+      answer.response = await generateIslamicFallback(userMessage);
+      answer.provider = 'Islamic Knowledge Base';
+      answer.fallback = true;
+      yield { type: 'text', text: answer.response };
+    }
+    answer.responseTime = Date.now() - started;
+    yield { type: 'done', answer };
+  }
+
+  /**
+   * Process a message and return the whole answer at once
    */
   async processMessage(
     userMessage: string,
     session: ChatSession,
     contextMessages: ChatMessage[] = []
   ): Promise<ChatServiceResponse> {
+    if (!userMessage?.trim()) return { success: false, error: 'Message cannot be empty' };
+    if (userMessage.length > 5000) return { success: false, error: 'Message is too long (max 5000 characters)' };
     try {
-      // Validate input
-      if (!userMessage || userMessage.trim().length === 0) {
-        return {
-          success: false,
-          error: 'Message cannot be empty'
-        };
+      for await (const event of this.streamMessage(userMessage, session, contextMessages)) {
+        if (event.type === 'done') return { success: true, data: event.answer };
       }
-
-      if (userMessage.length > 5000) {
-        return {
-          success: false,
-          error: 'Message is too long (max 5000 characters)'
-        };
-      }
-
-      // Build conversation context with RAG for Islamic mode
-      const ragContext =
-        session.mode === 'islamic' || session.mode === 'general'
-          ? await ragService.getContext(userMessage)
-          : null;
-
-      const sources: ReferenceLookupResult = ragContext
-        ? islamicRefService.lookupReferences(userMessage)
-        : { quran: [], hadith: [] };
-
-      const messages = this.buildContextMessages(
-        contextMessages,
-        userMessage,
-        session.mode,
-        ragContext
-      );
-
-      console.log(
-        `[ChatService] Processing message for mode: ${session.mode} (${messages.length} messages)`
-      );
-
-      // Generate response
-      const aiResponse = await aiService.generateResponse(
-        messages,
-        session.mode
-      );
-
-      return {
-        success: true,
-        data: {
-          response: aiResponse.text,
-          provider: aiResponse.provider,
-          tokensUsed: aiResponse.tokensUsed,
-          responseTime: aiResponse.responseTime,
-          sources,
-          unverifiedCitations: findUnverifiedCitations(aiResponse.text, sources)
-        }
-      };
     } catch (error) {
-      const errorMsg =
-        error instanceof Error ? error.message : 'Unknown error';
-      console.error('[ChatService] Error:', errorMsg);
-
-      // Fallback to curated Islamic knowledge when AI providers fail
-      try {
-        const fallbackResponse = await generateIslamicFallback(userMessage);
-        return {
-          success: true,
-          data: {
-            response: fallbackResponse,
-            provider: 'Islamic Knowledge Base',
-            tokensUsed: 0,
-            responseTime: 0,
-            sources: islamicRefService.lookupReferences(userMessage),
-            unverifiedCitations: []
-          }
-        };
-      } catch {
-        return {
-          success: false,
-          error: this.getUserFriendlyError(errorMsg)
-        };
-      }
+      console.error('[ChatService] Answer failed:', error instanceof Error ? error.message : 'Unknown error');
     }
+    return { success: false, error: 'The assistant could not finish its answer. Please try again.' };
   }
 
   /**
@@ -158,7 +140,7 @@ class ChatService {
       const contextParts: string[] = [verifiedBlock];
 
       if (ragContext.azkar.length > 0) {
-        contextParts.push('\n--- RELATED AZKAR ---');
+        contextParts.push('\n--- RELATED AZKAR (source not checked, so say that if you mention one) ---');
         for (const a of ragContext.azkar) {
           contextParts.push(`Dhikr: ${a.arabic} — ${a.translation_en}`);
         }
@@ -215,37 +197,6 @@ class ChatService {
     }
 
     return true;
-  }
-
-  /**
-   * Format user-friendly error messages
-   */
-  private getUserFriendlyError(error: string): string {
-    if (error.includes('timeout')) {
-      return 'The request took too long. Please try again.';
-    }
-
-    if (error.includes('rate limit')) {
-      return 'Too many requests. Please wait a moment and try again.';
-    }
-
-    if (error.includes('API key')) {
-      return 'Service configuration error. Please contact support.';
-    }
-
-    if (error.includes('quota')) {
-      return 'Service quota exceeded. Please try again later.';
-    }
-
-    if (error.includes('not available')) {
-      return 'Service is temporarily unavailable. Please try again later.';
-    }
-
-    if (error.includes('All providers failed')) {
-      return 'Unable to process request. All AI services are temporarily unavailable.';
-    }
-
-    return 'Something went wrong. Please try again.';
   }
 
   /**

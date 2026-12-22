@@ -1,177 +1,45 @@
-/**
- * Gemini Provider
- * Google's Gemini API implementation
- */
+import { AIMessage, BaseAIProvider, ProviderFailure, ProviderRequest, StreamPart } from './baseProvider.js';
 
-import BaseAIProvider, {
-  AIResponse,
-  AIMessage
-} from './baseProvider.js';
-
-interface GeminiContent {
-  role: string;
-  parts: { text: string }[];
-}
-
-interface GeminiGenerateRequest {
-  contents: GeminiContent[];
-  systemInstruction?: {
-    parts: { text: string }[];
-  };
-  generationConfig: {
-    maxOutputTokens: number;
-    temperature: number;
-    stopSequences?: string[];
-  };
-  safetySettings?: Array<{
-    category: string;
-    threshold: string;
-  }>;
-}
-
-interface GeminiResponse {
-  candidates: Array<{
-    content: {
-      parts: Array<{ text: string }>;
-    };
-    finishReason: string;
-  }>;
-  usageMetadata: {
-    promptTokenCount: number;
-    candidatesTokenCount: number;
-    totalTokenCount: number;
-  };
-}
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
 export class GeminiProvider extends BaseAIProvider {
-  private readonly baseUrl =
-    'https://generativelanguage.googleapis.com/v1beta/models';
+  readonly name = 'Gemini';
 
-  constructor(apiKey: string, model: string = 'gemini-2.5-flash') {
-    super({
-      apiKey,
-      model: model || 'gemini-2.5-flash',
-      maxTokens: 2000,
-      temperature: 0.7,
-      timeout: 30000
-    });
+  protected request(messages: AIMessage[], systemPrompt: string): ProviderRequest {
+    const system = messages.filter((m) => m.role === 'system').map((m) => m.content);
+    return {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:streamGenerateContent?alt=sse`,
+      headers: { 'x-goog-api-key': this.apiKey },
+      body: {
+        // Gemini has no system role inside a conversation, so references go here.
+        systemInstruction: { parts: [systemPrompt, ...system].map((text) => ({ text })) },
+        contents: messages
+          .filter((m) => m.role !== 'system')
+          .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig: { maxOutputTokens: this.maxTokens, temperature: this.temperature }
+      }
+    };
   }
 
-  async generateResponse(
-    messages: AIMessage[],
-    systemPrompt: string
-  ): Promise<AIResponse> {
-    if (!this.validateApiKey()) {
-      throw new Error('Gemini API key not configured');
-    }
-
-    const startTime = Date.now();
-
-    try {
-      const requestBody: GeminiGenerateRequest = {
-        contents: this.formatMessages(messages.filter((m) => m.role !== 'system')),
-        systemInstruction: {
-          // Gemini has no system role inside a conversation, so references go here.
-          parts: [systemPrompt, ...messages.filter((m) => m.role === 'system').map((m) => m.content)].map((text) => ({ text }))
-        },
-        generationConfig: {
-          maxOutputTokens: this.maxTokens,
-          temperature: this.temperature
-        },
-        safetySettings: [
-          {
-            category: 'HARM_CATEGORY_HARASSMENT',
-            threshold: 'BLOCK_MEDIUM_AND_ABOVE'
-          }
-        ]
-      };
-
-      const response = await this.callWithTimeout(
-        fetch(
-          `${this.baseUrl}/${this.model}:generateContent`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': this.apiKey
-            },
-            body: JSON.stringify(requestBody)
-          }
-        ),
-        this.timeout
-      );
-
-      if (!response.ok) {
-        const errorData = await response.text();
-        throw new Error(
-          `Gemini API error: ${response.status} - ${errorData}`
-        );
-      }
-
-      const data = (await response.json()) as GeminiResponse;
-
-      if (
-        !data.candidates ||
-        !data.candidates[0] ||
-        !data.candidates[0].content.parts[0]
-      ) {
-        throw new Error('No response from Gemini API');
-      }
-
-      const text = data.candidates[0].content.parts
-        .map((part) => part.text)
-        .join('');
-
-      const responseTime = Date.now() - startTime;
-
-      return {
-        text,
-        provider: 'Gemini',
-        tokensUsed: data.usageMetadata?.totalTokenCount || 0,
-        responseTime,
-        model: this.model
-      };
-    } catch (error) {
-      const errorMsg =
-        error instanceof Error ? error.message : 'Unknown error';
-      throw new Error(`Gemini provider failed: ${errorMsg}`);
-    }
+  protected failureFor(status: number, body: string): ProviderFailure {
+    if (status === 400 && /API_KEY_INVALID|API key not valid/i.test(body)) return 'invalid_key';
+    return super.failureFor(status, body);
   }
 
-  async isAvailable(): Promise<boolean> {
-    try {
-      if (!this.validateApiKey()) {
-        return false;
-      }
-
-      const response = await fetch(
-        `${this.baseUrl}/${this.model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: 'health' }]
-              }
-            ],
-            generationConfig: { maxOutputTokens: 10 }
-          })
-        }
-      );
-
-      return response.ok;
-    } catch {
-      return false;
-    }
-  }
-
-  private formatMessages(messages: AIMessage[]): GeminiContent[] {
-    return messages.map((msg) => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: msg.content }]
-    }));
+  protected readPart(event: any): StreamPart | null {
+    if (event.promptFeedback?.blockReason) return { finish: 'blocked' };
+    const candidate = event.candidates?.[0];
+    if (!candidate) return null;
+    const text = (candidate.content?.parts ?? [])
+      .filter((part: { thought?: boolean }) => !part.thought)
+      .map((part: { text?: string }) => part.text ?? '')
+      .join('');
+    const reason = candidate.finishReason as string | undefined;
+    return {
+      ...(text && { text }),
+      ...(reason && { finish: reason === 'STOP' ? 'stop' as const : reason === 'MAX_TOKENS' ? 'length' as const : 'blocked' as const }),
+      ...(event.usageMetadata && { tokens: event.usageMetadata.totalTokenCount as number })
+    };
   }
 }
 

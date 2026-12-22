@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   sendMessage,
+  streamMessage,
   getAssistantModes,
   getHealth,
   batchSendMessages,
@@ -19,6 +20,9 @@ const router = Router();
 
 // Send single message
 router.post('/send', requireAuth, sendMessage);
+
+// Send a message and stream the answer
+router.post('/stream', requireAuth, streamMessage);
 
 // Send batch messages
 router.post('/batch', requireAuth, batchSendMessages);

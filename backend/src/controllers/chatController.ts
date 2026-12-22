@@ -5,18 +5,11 @@
 
 import { NextFunction, Response } from 'express';
 import { CustomRequest, ApiResponse } from '../types.js';
-import chatService, { ChatSession } from '../services/chat/chatService.js';
+import chatService, { ChatAnswer, ChatSession } from '../services/chat/chatService.js';
 import aiService from '../services/aiService/aiService.js';
 import { getUserDataStore } from '../services/userData/index.js';
 import { AppError } from '../utils/errors.js';
-import type { ReferenceLookupResult } from '../services/islamicReferenceService.js';
 import type { AssistantMode } from '../services/aiService/promptManager.js';
-
-interface ChatRequestBody {
-  message: string;
-  conversationId: string;
-  mode?: AssistantMode;
-}
 
 const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 const CONTEXT_MESSAGES = 10;
@@ -28,90 +21,100 @@ function readConversationId(value: unknown): string {
   return value;
 }
 
-interface ChatResponseData {
-  response: string;
-  provider: string;
-  tokensUsed: number;
-  responseTime: number;
-  sources: ReferenceLookupResult;
-  unverifiedCitations: string[];
-  mode: AssistantMode;
+/** Checks the question, opens the conversation and loads what was said before. */
+async function openChat(req: CustomRequest) {
+  const { message, mode = 'islamic' } = (req.body ?? {}) as { message?: unknown; mode?: AssistantMode };
+  if (typeof message !== 'string' || !message.trim()) throw new AppError('Message is required', 400);
+  if (message.length > 5000) throw new AppError('Message is too long (max 5000 characters)', 400);
+  const conversationId = readConversationId(req.body.conversationId);
+  const question = message.trim();
+
+  const session: ChatSession = {
+    userId: req.user!.id, conversationId, mode, messages: [], createdAt: Date.now(), updatedAt: Date.now()
+  };
+  if (!chatService.validateSession(session)) throw new AppError('Invalid session configuration', 400);
+
+  const store = getUserDataStore(req);
+  await store.ensureConversation(conversationId, mode, question.slice(0, 80));
+  const history = (await store.listMessages(conversationId)).slice(-CONTEXT_MESSAGES).map((m) => ({
+    role: m.role, content: m.content, timestamp: Date.parse(m.createdAt)
+  }));
+  const save = (response: string, provider: string | null) => store.appendMessages(conversationId, [
+    { role: 'user', content: question },
+    { role: 'assistant', content: response, provider }
+  ]);
+  return { question, session, history, mode, save };
 }
 
 /**
- * Send chat message and get AI response
+ * Send chat message and get the whole answer
  * POST /api/chat/send
  */
-export async function sendMessage(
-  req: CustomRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function sendMessage(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { message, mode = 'islamic' } = req.body as ChatRequestBody;
-
-    if (!message || typeof message !== 'string' || !message.trim()) {
-      throw new AppError('Message is required', 400);
-    }
-    if (message.length > 5000) {
-      throw new AppError('Message is too long (max 5000 characters)', 400);
-    }
-    const conversationId = readConversationId(req.body.conversationId);
-    const effectiveUserId = req.user!.id;
-
-    // Create session
-    const session: ChatSession = {
-      userId: effectiveUserId,
-      conversationId,
-      mode,
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    };
-
-    // Validate session
-    if (!chatService.validateSession(session)) {
-      throw new AppError('Invalid session configuration', 400);
-    }
-
-    const store = getUserDataStore(req);
-    await store.ensureConversation(conversationId, mode, message.trim().slice(0, 80));
-    const history = await store.listMessages(conversationId);
-
-    const result = await chatService.processMessage(
-      message.trim(),
-      session,
-      history.slice(-CONTEXT_MESSAGES).map((m) => ({
-        role: m.role, content: m.content, timestamp: Date.parse(m.createdAt)
-      }))
-    );
-
-    if (!result.success || !result.data) {
-      throw new AppError(result.error || 'Failed to generate response', 503);
-    }
-
-    await store.appendMessages(conversationId, [
-      { role: 'user', content: message.trim() },
-      { role: 'assistant', content: result.data.response, provider: result.data.provider }
-    ]);
+    const { question, session, history, mode, save } = await openChat(req);
+    const result = await chatService.processMessage(question, session, history);
+    if (!result.success || !result.data) throw new AppError(result.error || 'Failed to generate response', 503);
+    await save(result.data.response, result.data.provider);
 
     res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
-      data: {
-        response: result.data.response,
-        provider: result.data.provider,
-        tokensUsed: result.data.tokensUsed,
-        responseTime: result.data.responseTime,
-        sources: result.data.sources,
-        unverifiedCitations: result.data.unverifiedCitations,
-        mode
-      } as ChatResponseData,
+      data: { ...result.data, mode },
       timestamp: new Date().toISOString()
-    } as ApiResponse<ChatResponseData>);
+    } as ApiResponse<ChatAnswer & { mode: AssistantMode }>);
   } catch (error) {
     next(error);
   }
+}
+
+/**
+ * Send chat message and read the answer as it is written
+ * POST /api/chat/stream
+ *
+ * Server-sent events: any number of `text`, then one `done` or one `error`.
+ * Closing the connection stops the AI provider too.
+ */
+export async function streamMessage(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
+  const reader = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) reader.abort(); });
+  let written = '';
+  let chat: Awaited<ReturnType<typeof openChat>>;
+  try {
+    chat = await openChat(req);
+  } catch (error) {
+    return next(error); // Nothing was sent yet, so this is an ordinary JSON error.
+  }
+
+  const send = (event: string, data: object) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store, no-transform',
+    'X-Accel-Buffering': 'no'
+  });
+  res.flushHeaders();
+
+  try {
+    for await (const event of chatService.streamMessage(chat.question, chat.session, chat.history, reader.signal)) {
+      if (event.type === 'text') {
+        written += event.text;
+        send('text', { text: event.text });
+      } else {
+        const { response, ...details } = event.answer;
+        await chat.save(response, details.provider);
+        send('done', { ...details, mode: chat.mode });
+      }
+    }
+  } catch (error) {
+    if (reader.signal.aborted) {
+      // The person pressed stop. What they saw is kept, so the history matches it.
+      if (written.trim()) await chat.save(written, null).catch(() => undefined);
+    } else {
+      console.error('[Chat] Stream failed:', error instanceof Error ? error.message : 'Unknown error');
+      send('error', { message: error instanceof AppError ? error.message : 'The answer was interrupted. Please try again.' });
+    }
+  }
+  res.end();
 }
 
 /**
@@ -142,7 +145,7 @@ export async function getAssistantModes(
 }
 
 /**
- * Get AI service health status
+ * Which AI providers are set up, and how their last answer went
  * GET /api/chat/health
  */
 export async function getHealth(
@@ -151,18 +154,10 @@ export async function getHealth(
   next: NextFunction
 ): Promise<void> {
   try {
-    const status = await aiService.getStatus();
-
+    const providers = aiService.getStatus();
     res.json({
       success: true,
-      data: {
-        status: status.providers.some((p) => p.available)
-          ? 'healthy'
-          : 'degraded',
-        providers: status.providers,
-        cacheSize: status.cacheSize,
-        timestamp: new Date().toISOString()
-      },
+      data: { status: providers.length ? 'configured' : 'library-only', providers },
       timestamp: new Date().toISOString()
     } as ApiResponse<object>);
   } catch (error) {

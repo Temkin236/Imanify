@@ -79,7 +79,7 @@ class ConfigManager {
       groqApiKey: process.env.GROQ_API_KEY,
       groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
       geminiApiKey: process.env.GEMINI_API_KEY,
-      geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
       rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10),
       logFilePath: process.env.LOG_FILE_PATH || './logs/server.log',
@@ -136,21 +136,6 @@ class ConfigManager {
 
   isTest(): boolean {
     return this.config.nodeEnv === 'test';
-  }
-
-  printConfig(): void {
-    const safeConfig = { ...this.config };
-    if (safeConfig.geminiApiKey) {
-      safeConfig.geminiApiKey = '***REDACTED***';
-    }
-    if (safeConfig.db?.password) {
-      safeConfig.db.password = '***REDACTED***';
-    }
-
-    console.log('\n╔════════════════════════════════════════╗');
-    console.log('║     🔧 Configuration Loaded            ║');
-    console.log('╚════════════════════════════════════════╝');
-    console.log(JSON.stringify(safeConfig, null, 2));
   }
 }
 
