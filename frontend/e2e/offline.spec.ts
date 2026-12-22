@@ -63,16 +63,20 @@ test('the app works when the service worker cannot be installed', async ({ page,
   await expect(page.locator('main h1, main h2').first()).toBeVisible();
 });
 
-test('a screen file from an old version leads to a reload, then to a way out', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/');
-  await expect(page.locator('main h1, main h2').first()).toBeVisible();
-  await page.route(/assets\/CalendarPage/, (route) => route.fulfill({ status: 404 }));
-  const reloaded = page.waitForEvent('load');
-  await page.getByRole('link', { name: 'Calendar' }).first().click();
-  await reloaded;
-  await expect(page.getByText(/could not|failed/i).first()).toBeVisible();
-  await page.unroute(/assets\/CalendarPage/);
-  await button(page, 'Reload').click();
-  await expect(page.locator('main h1')).toHaveText('Calendar');
+test.describe('without a service worker, which would have kept the old files', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a screen file from an old version leads to a reload, then to a way out', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/');
+    await expect(page.locator('main h1, main h2').first()).toBeVisible();
+    await page.route(/assets\/CalendarPage/, (route) => route.fulfill({ status: 404 }));
+    const reloaded = page.waitForEvent('load');
+    await page.getByRole('link', { name: 'Calendar' }).first().click();
+    await reloaded;
+    await expect(page.getByText(/could not|failed/i).first()).toBeVisible();
+    await page.unroute(/assets\/CalendarPage/);
+    await button(page, 'Reload').click();
+    await expect(page.locator('main h1')).toHaveText('Calendar');
+  });
 });
