@@ -50,12 +50,11 @@ export function calculateStreakStatus(
     };
   }
 
-  // Calculate day difference in UTC
-  const diffTime = Math.abs(currentDate.getTime() - lastActive.getTime());
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  // Compare calendar days. Elapsed hours would let a skipped day count as consecutive.
+  const diffDays = Math.round((Date.parse(currentDateKey) - Date.parse(lastDateKey)) / (1000 * 60 * 60 * 24));
 
   let updatedStreak: number;
-  if (diffDays <= 1) {
+  if (diffDays === 1) {
     updatedStreak = currentStreak + 1;
   } else {
     // Grace period or reset to 1
