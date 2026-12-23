@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../utils/errors.js';
+import { reportError } from '../../utils/reportError.js';
 import type {
   Bookmark, Conversation, PrayerDay, Profile, StoredMessage, UserDataStore, UserExport, UserState
 } from './types.js';
@@ -9,7 +10,7 @@ const RLS_VIOLATION = '42501';
 
 function check(error: PostgrestError | null, action: string): void {
   if (!error) return;
-  console.error(`[UserData] ${action} failed:`, error.code, error.message);
+  reportError(`database: ${action}`, error);
   throw new AppError('Your data could not be saved or loaded right now. Please try again.', 503);
 }
 

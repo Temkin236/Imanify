@@ -26,6 +26,17 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # People report three proxies on Render. Check it with yourAddress in /api/health.
+      - key: TRUST_PROXY_HOPS
+        value: "3"
+      # Daily limits on AI use. See backend/.env.example.
+      - key: AI_DAILY_LIMIT_PER_PERSON
+        value: "60"
+      - key: AI_DAILY_LIMIT_TOTAL
+        value: "1500"
+      # Optional. Gets a short notice about errors. See docs/MONITORING.md.
+      - key: ERROR_WEBHOOK_URL
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY

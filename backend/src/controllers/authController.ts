@@ -7,6 +7,7 @@ import { createAuthClient, hasAnonKey } from '../services/supabaseClient.js';
 import { forgetUser } from '../services/userData/memoryStore.js';
 import { CustomRequest } from '../types.js';
 import { AppError } from '../utils/errors.js';
+import { reportError } from '../utils/reportError.js';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -283,7 +284,7 @@ export async function deleteAccount(req: CustomRequest, res: Response, next: Nex
         ? await supabase.rpc('delete_own_account')
         : await createAuthClient()!.auth.admin.deleteUser(req.user!.id);
       if (error) {
-        console.error('[Auth] Account deletion failed:', error.code, error.message);
+        reportError('account deletion', error);
         throw new AppError('Your account could not be deleted right now. Nothing was removed.', 503);
       }
     } else {

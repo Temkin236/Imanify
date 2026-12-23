@@ -8,7 +8,9 @@ import { CustomRequest, ApiResponse } from '../types.js';
 import chatService, { ChatAnswer, ChatSession } from '../services/chat/chatService.js';
 import aiService from '../services/aiService/aiService.js';
 import { getUserDataStore } from '../services/userData/index.js';
+import aiBudget from '../services/aiService/aiBudget.js';
 import { AppError } from '../utils/errors.js';
+import { reportError } from '../utils/reportError.js';
 import type { AssistantMode } from '../services/aiService/promptManager.js';
 
 const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,80}$/;
@@ -21,18 +23,29 @@ function readConversationId(value: unknown): string {
   return value;
 }
 
+function readQuestion(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) throw new AppError('Message is required', 400);
+  if (value.length > 5000) throw new AppError('Message is too long (max 5000 characters)', 400);
+  return value.trim();
+}
+
+function spendQuestions(userId: string, count = 1): void {
+  if (!aiBudget.takeQuestions(userId, count)) {
+    throw new AppError('You have asked as many questions as one day allows. Please come back tomorrow.', 429, true, 'daily_limit');
+  }
+}
+
 /** Checks the question, opens the conversation and loads what was said before. */
 async function openChat(req: CustomRequest) {
   const { message, mode = 'islamic' } = (req.body ?? {}) as { message?: unknown; mode?: AssistantMode };
-  if (typeof message !== 'string' || !message.trim()) throw new AppError('Message is required', 400);
-  if (message.length > 5000) throw new AppError('Message is too long (max 5000 characters)', 400);
+  const question = readQuestion(message);
   const conversationId = readConversationId(req.body.conversationId);
-  const question = message.trim();
 
   const session: ChatSession = {
     userId: req.user!.id, conversationId, mode, messages: [], createdAt: Date.now(), updatedAt: Date.now()
   };
   if (!chatService.validateSession(session)) throw new AppError('Invalid session configuration', 400);
+  spendQuestions(session.userId);
 
   const store = getUserDataStore(req);
   await store.ensureConversation(conversationId, mode, question.slice(0, 80));
@@ -110,7 +123,7 @@ export async function streamMessage(req: CustomRequest, res: Response, next: Nex
       // The person pressed stop. What they saw is kept, so the history matches it.
       if (written.trim()) await chat.save(written, null).catch(() => undefined);
     } else {
-      console.error('[Chat] Stream failed:', error instanceof Error ? error.message : 'Unknown error');
+      reportError('assistant', error);
       send('error', { message: error instanceof AppError ? error.message : 'The answer was interrupted. Please try again.' });
     }
   }
@@ -145,11 +158,12 @@ export async function getAssistantModes(
 }
 
 /**
- * Which AI providers are set up, and how their last answer went
+ * Whether the assistant has an AI provider. Signed-in people also see which ones,
+ * and how their last answer went.
  * GET /api/chat/health
  */
 export async function getHealth(
-  _req: CustomRequest,
+  req: CustomRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> {
@@ -157,7 +171,7 @@ export async function getHealth(
     const providers = aiService.getStatus();
     res.json({
       success: true,
-      data: { status: providers.length ? 'configured' : 'library-only', providers },
+      data: { status: providers.length ? 'configured' : 'library-only', ...(req.user && { providers }) },
       timestamp: new Date().toISOString()
     } as ApiResponse<object>);
   } catch (error) {
@@ -175,9 +189,8 @@ export async function batchSendMessages(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { messages, conversationId, mode = 'general' } = req.body as {
-      messages: string[];
-      conversationId: string;
+    const { messages, mode = 'general' } = (req.body ?? {}) as {
+      messages?: unknown;
       mode?: AssistantMode;
     };
 
@@ -189,20 +202,22 @@ export async function batchSendMessages(
       throw new AppError('Batch size limited to 10 messages', 400);
     }
 
-    const effectiveUserId = req.user!.id;
-
+    const questions = messages.map(readQuestion);
     const session: ChatSession = {
-      userId: effectiveUserId,
-      conversationId,
+      userId: req.user!.id,
+      conversationId: readConversationId(req.body.conversationId),
       mode,
       messages: [],
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
 
-    const results = await Promise.all(
-      messages.map((msg) => chatService.processMessage(msg, session, []))
-    );
+    if (!chatService.validateSession(session)) throw new AppError('Invalid session configuration', 400);
+    // Every message costs as much as a question asked on its own.
+    spendQuestions(session.userId, questions.length);
+
+    const results = [];
+    for (const question of questions) results.push(await chatService.processMessage(question, session, []));
 
     res.json({
       success: true,

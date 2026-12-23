@@ -6,6 +6,7 @@
  * would keep them in memory and hand one person's answer to another.
  */
 
+import budget from './aiBudget.js';
 import config from '../../utils/config.js';
 import { AppError } from '../../utils/errors.js';
 import type { AIMessage, AIResponse, BaseAIProvider, ProviderFailure, ProviderOptions } from './providers/baseProvider.js';
@@ -26,6 +27,9 @@ export interface ProviderStatus {
   last: { ok: boolean; reason?: ProviderFailure; at: string } | null;
 }
 
+/** A provider that keeps sending a little at a time never looks idle, so the whole answer has a limit too. */
+const ANSWER_LIMIT_MS = 120_000;
+
 function configuredProviders(): BaseAIProvider[] {
   const providers: BaseAIProvider[] = [];
   const add = (
@@ -43,7 +47,10 @@ function configuredProviders(): BaseAIProvider[] {
 export class UnifiedAIService {
   private readonly last = new Map<string, NonNullable<ProviderStatus['last']>>();
 
-  constructor(private readonly providers: BaseAIProvider[] = configuredProviders()) {
+  constructor(
+    private readonly providers: BaseAIProvider[] = configuredProviders(),
+    private readonly answerLimitMs = ANSWER_LIMIT_MS
+  ) {
     console.log(
       providers.length
         ? `[AIService] Providers in order: ${providers.map((p) => `${p.name} (${p.model})`).join(', ')}`
@@ -65,12 +72,19 @@ export class UnifiedAIService {
     signal?: AbortSignal
   ): AsyncGenerator<AnswerEvent> {
     const systemPrompt = promptManager.getSystemPrompt(mode);
+    const tooLong = AbortSignal.timeout(this.answerLimitMs);
+    const stop = signal ? AbortSignal.any([signal, tooLong]) : tooLong;
     for (const provider of this.providers) {
+      if (tooLong.aborted) break;
+      if (!budget.takeRequest()) {
+        console.warn('[AIService] The daily limit of AI requests is reached. The reference library answers until tomorrow.');
+        break;
+      }
       let wrote = false;
       let tokensUsed = 0;
       let cutShort = false;
       try {
-        for await (const part of provider.stream(messages, systemPrompt, signal)) {
+        for await (const part of provider.stream(messages, systemPrompt, stop)) {
           tokensUsed = part.tokens ?? tokensUsed;
           cutShort ||= part.finish === 'length';
           if (part.text) {
@@ -83,7 +97,7 @@ export class UnifiedAIService {
         return;
       } catch (error) {
         if (signal?.aborted) throw error;
-        const failure = error instanceof ProviderError ? error : new ProviderError(provider.name, 'unavailable');
+        const failure = error instanceof ProviderError ? error : new ProviderError(provider.name, tooLong.aborted ? 'timeout' : 'unavailable');
         this.note(provider, failure.reason);
         console.warn(`[AIService] ${failure.message}`);
         if (wrote) throw failure;

@@ -10,7 +10,7 @@ import {
   getConversationSummary,
   deleteConversation
 } from '../controllers/chatController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { readBearerToken, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -30,8 +30,8 @@ router.post('/batch', requireAuth, batchSendMessages);
 // Get available assistant modes
 router.get('/modes', getAssistantModes);
 
-// Health check
-router.get('/health', getHealth);
+// Health check. A token is optional, but a wrong one is refused.
+router.get('/health', (req, res, next) => (readBearerToken(req) ? requireAuth(req, res, next) : next()), getHealth);
 
 /**
  * Conversation endpoints

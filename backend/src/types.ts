@@ -4,6 +4,10 @@ export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
+  /** Set for problems that the app explains in its own words. */
+  code?: string;
+  /** Names the report in the server log. */
+  errorId?: string;
   message?: string;
   timestamp?: string;
 }

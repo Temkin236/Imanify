@@ -11,6 +11,7 @@ interface Config {
 
   // CORS
   corsOrigin: string[];
+  trustProxyHops: number;
 
   // API
   alquranApiTimeout: number;
@@ -72,6 +73,7 @@ class ConfigManager {
       nodeEnv: (process.env.NODE_ENV || 'development') as 'development' | 'production' | 'test',
       logLevel: (process.env.LOG_LEVEL || 'info') as 'debug' | 'info' | 'warn' | 'error',
       corsOrigin,
+      trustProxyHops: parseInt(process.env.TRUST_PROXY_HOPS || '1', 10),
       alquranApiTimeout: parseInt(process.env.ALQURAN_API_TIMEOUT || '5000', 10),
       apiCacheTtlHours: parseInt(process.env.API_CACHE_TTL_HOURS || '24', 10),
       openrouterApiKey: process.env.OPENROUTER_API_KEY,
@@ -81,7 +83,7 @@ class ConfigManager {
       geminiApiKey: process.env.GEMINI_API_KEY,
       geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
-      rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10),
+      rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '1000', 10),
       logFilePath: process.env.LOG_FILE_PATH || './logs/server.log',
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
@@ -111,6 +113,14 @@ class ConfigManager {
 
     if (this.config.apiCacheTtlHours < 1 || this.config.apiCacheTtlHours > 168) {
       throw new Error('API_CACHE_TTL_HOURS should be between 1 and 168 hours');
+    }
+
+    if (!(this.config.trustProxyHops >= 0 && this.config.trustProxyHops <= 10)) {
+      throw new Error('TRUST_PROXY_HOPS must be between 0 and 10');
+    }
+
+    if (!(this.config.rateLimitWindowMs > 0) || !(this.config.rateLimitMaxRequests > 0)) {
+      throw new Error('RATE_LIMIT_WINDOW_MS and RATE_LIMIT_MAX_REQUESTS must be positive numbers');
     }
 
     if (!['development', 'production', 'test'].includes(this.config.nodeEnv)) {

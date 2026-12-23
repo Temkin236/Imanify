@@ -10,6 +10,7 @@ import promptManager from '../aiService/promptManager.js';
 import ragService from '../ragService.js';
 import { generateIslamicFallback } from './islamicFallback.js';
 import islamicRefService, { type ReferenceLookupResult } from '../islamicReferenceService.js';
+import { reportError } from '../../utils/reportError.js';
 import { findUnverifiedCitations } from '../citationCheck.js';
 import type { RagContextResult } from '../../types.js';
 
@@ -116,7 +117,7 @@ class ChatService {
         if (event.type === 'done') return { success: true, data: event.answer };
       }
     } catch (error) {
-      console.error('[ChatService] Answer failed:', error instanceof Error ? error.message : 'Unknown error');
+      reportError('assistant', error);
     }
     return { success: false, error: 'The assistant could not finish its answer. Please try again.' };
   }
