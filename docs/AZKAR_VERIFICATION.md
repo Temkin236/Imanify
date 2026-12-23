@@ -132,7 +132,7 @@ In the app, entries that need source verification show a warning and never show 
 
 ## Still to do
 
-- A scholar or student of hadith decides what to do with the entries marked `Needs source verification`: keep them with the warning, replace them or remove them.
+- A scholar or student of hadith decides what to do with the entries marked `Needs source verification`: keep them with the warning, replace them or remove them. The form is [AZKAR_REVIEW.md](AZKAR_REVIEW.md).
 - A fluent Amharic reader reviews the Amharic. A fluent Arabic reader reviews the Arabic titles and vowel marks.
 - Entries that repeat the same words for another occasion: 7 and 10; 14 and 63; 18, 28 and 71; 32, 90 and 100; 46 and 97; 47 and 96; 48 and 95.
 

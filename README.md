@@ -22,7 +22,7 @@ source-aware AI assistant, in English, Amharic and Arabic. It installs on phones
   the account and can be deleted.
 - **Ramadan, all year:** suhoor and iftar countdown, a fasting log for any Hijri month, night prayer with a reading plan,
   the last ten nights, and a private record of charity. The app handles no money.
-- **Your account:** reset or change the password, sign out everywhere, download your data, delete the account.
+- **Your account:** reset or change the password, sign out everywhere, download your data, delete the account. All of it is in Settings > Privacy and account.
 - **Calendar:** Gregorian and Hijri (Umm al-Qura, adjustable by up to two days), Islamic dates and notes.
 - **Everywhere:** dark and light themes, right-to-left layout, keyboard and screen-reader support, reduced motion.
 
@@ -56,12 +56,14 @@ docs/                  See below
 
 | Document | About |
 | :--- | :--- |
-| [Project status](docs/PROJECT_STATUS.md) | What is done, what is missing and what blocks a release |
+| [Status](docs/STATUS.md) | What is done, what is missing and what blocks a release |
 | [Architecture](docs/ARCHITECTURE.md), [API](docs/API_REFERENCE.md) | How it is built |
 | [Supabase setup](docs/SUPABASE_SETUP.md), [deployment](docs/DEPLOYMENT.md) | Putting it online |
-| [Testing](docs/TESTING.md) | Every check and how to run it |
+| [Testing](docs/TESTING.md), [device checklists](docs/DEVICE_CHECKLISTS.md) | Every check, and what a person has to try on a phone |
+| [Error reports](docs/MONITORING.md) | How to find out that something broke |
+| [Closed-app reminders](docs/PUSH_REMINDERS.md) | Not built yet, and what it takes |
 | [Security](docs/SECURITY.md) | Protection and known limits |
-| [Azkar verification](docs/AZKAR_VERIFICATION.md), [translation review](docs/TRANSLATION_REVIEW.md) | State of the religious text and the languages |
+| [Azkar verification](docs/AZKAR_VERIFICATION.md), [Azkar review](docs/AZKAR_REVIEW.md), [translation review](docs/TRANSLATION_REVIEW.md) | State of the religious text and the languages |
 
 ## Run it locally
 
@@ -101,6 +103,8 @@ Follow [the setup guide](docs/SUPABASE_SETUP.md). It says which SQL to run for a
 | Backend | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | AI answers. Any one is enough |
 | Backend | `CORS_ORIGIN` | Comma-separated addresses that may call the API |
 | Backend | `APP_URL` | Address of the app. Password reset emails lead there |
+| Backend | `AI_DAILY_LIMIT_PER_PERSON`, `AI_DAILY_LIMIT_TOTAL` | Daily limits on AI use |
+| Backend | `TRUST_PROXY_HOPS` | Fair limits behind the proxies of the host |
 | Backend | `PORT`, `NODE_ENV`, `LOG_LEVEL` | Server basics |
 | Frontend | `VITE_API_BASE_URL` | Address of the deployed API |
 

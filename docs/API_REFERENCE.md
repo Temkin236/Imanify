@@ -4,8 +4,10 @@ Local address: `http://localhost:3000/api`. Answers are JSON:
 
 ```ts
 { success: true, data: ..., timestamp?: string }
-{ success: false, error: string }
+{ success: false, error: string, code?: string, errorId?: string }
 ```
+
+`errorId` names the line in the server log ([MONITORING.md](MONITORING.md)). `code` is `daily_limit` when a person has used the questions of the day.
 
 Endpoints marked 🔒 need `Authorization: Bearer <token>`. The person is always taken from the token. A user id
 in the request is ignored.
@@ -46,6 +48,8 @@ Common errors: `400` missing input, `401` wrong details or expired session, `403
 | :--- | :--- |
 | `POST /chat/send` 🔒 | `conversationId`, `message`, optional `mode` |
 | `POST /chat/stream` 🔒 | The same input, with the answer as it is written |
+| `POST /chat/batch` 🔒 | `conversationId` and up to 10 `messages`. Each counts as one question. Not saved |
+| `GET /chat/health` | `configured` or `library-only`. With a token also the providers and how their last answer went |
 | `GET /chat/conversations` 🔒 | Saved conversations |
 | `GET /chat/conversation/:id` 🔒 | Messages of one conversation |
 | `DELETE /chat/conversation/:id` 🔒 | Deletes one conversation |
@@ -61,7 +65,8 @@ that ends without `done` is not complete and is not saved.
 
 | Method and path | Purpose |
 | :--- | :--- |
-| `GET /health` | Service status |
+| `GET /health` | Service status, and the address the server sees you at |
+| `POST /client-errors` | Used by the app to report its own errors |
 | `GET /quran/:surah/:ayah` | One ayah with translations |
 | `GET /azkar`, `GET /azkar/:category` | Azkar |
 | `GET /prayer?city=Addis%20Ababa&country=Ethiopia` | Prayer times by city |

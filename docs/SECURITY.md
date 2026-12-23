@@ -1,6 +1,6 @@
 # Security
 
-Last reviewed: 22 December 2026, on branch `feat/imanify-production-completion`.
+Last reviewed: 23 December 2026, on branch `feat/imanify-production-completion`.
 
 Please report a security problem privately to the maintainer, [Temkin Abdulmelik (@Temkin236)](https://github.com/Temkin236),
 not in a public issue.
@@ -29,7 +29,11 @@ GitHub Actions repeats the search on every push. It also fails when an account f
 - **Password reset:** the answer is the same whether or not an address has an account. A link works once. An ordinary session cannot be used to
   reset a password without the old one.
 - **Leaving:** deleting the account needs the password and removes all rows on the server. Downloading the data comes first in the dialog.
-- **Limits:** 30 sign-in attempts in 15 minutes and 60 assistant questions a minute for each address.
+- **Limits for each address:** 30 sign-in attempts and 1,000 other requests in 15 minutes, 60 assistant requests a minute, 20 error reports in ten minutes. They
+  depend on `TRUST_PROXY_HOPS`, see [DEPLOYMENT.md](DEPLOYMENT.md).
+- **AI costs:** each person can ask 60 questions a day, and the whole app sends 1,500 requests a day to the providers. After that the reference library answers. An answer
+  is stopped after two minutes. The counts are kept in memory, so also set a spending limit at each provider.
+- **Error reports** hold no request bodies, questions, addresses or tokens. See [MONITORING.md](MONITORING.md).
 - **AI keys** stay on the server. The browser never sees them. Answers are shown as text, so HTML in them does nothing.
 - **Browser rules:** `vercel.json` sends a content security policy (own scripts only), forbids framing, and limits location and microphone to the app itself.
 - **Service worker:** it stores the app's files and public Quran text, never an answer of the API.

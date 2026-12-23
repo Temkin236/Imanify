@@ -18,7 +18,7 @@ See [`ci.yml`](../.github/workflows/ci.yml).
 They start the built API and the built website, and use every screen as a person would. Outside services are played by stand-ins: `e2e/support.ts`
 for the Quran, prayer times and weather, and `e2e/fake-ai.mjs` for the AI. So they prove how the app behaves, not that those services work.
 
-- Chromium also covers offline use, updates, and layouts at 320 and 390 px in three languages.
+- Chromium also covers offline use, updates, and layouts at 320 and 390 px in three languages and at 768 and 1024 px.
 - Firefox and WebKit run the rest. WebKit is Safari's engine on Linux. It is not Safari on an iPhone.
 
 ```bash
@@ -50,12 +50,15 @@ The hosted project has its own [checklist](SUPABASE_SETUP.md#5-checklist-for-the
 Each provider is skipped without its key. The tests ask three questions in English, Arabic and Amharic, and check the language and the references.
 
 ```bash
-cd backend && GROQ_API_KEY=... npx vitest run aiProviders.live
+cd backend
+read -rs GROQ_API_KEY && export GROQ_API_KEY   # paste the key, nothing is shown
+npx vitest run aiProviders.live
 ```
+
+The same works with `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. A skipped test is not a passed test.
 
 ## What only a person can check
 
-- An iPhone and an Android phone: installing, compass, microphone, reading aloud, and reminders while the app is open.
-- A screen reader, start to finish. The automated check finds only part of the problems.
+- Phones, tablets, Safari and a screen reader: [DEVICE_CHECKLISTS.md](DEVICE_CHECKLISTS.md). The automated check finds only part of the accessibility problems.
 - The Amharic and Arabic text: [TRANSLATION_REVIEW.md](TRANSLATION_REVIEW.md).
-- The Azkar that have no source yet: [AZKAR_VERIFICATION.md](AZKAR_VERIFICATION.md).
+- The Azkar that have no source yet: [AZKAR_REVIEW.md](AZKAR_REVIEW.md).

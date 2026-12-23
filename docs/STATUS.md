@@ -1,6 +1,6 @@
 # Project status
 
-22 December 2026, branch `feat/imanify-production-completion`. Maintained by Temkin Abdulmelik (@Temkin236).
+23 December 2026, branch `feat/imanify-production-completion`. Maintained by Temkin Abdulmelik (@Temkin236).
 
 **Status: NOT READY for production.** The code is ready to be reviewed. The points under "Production blockers" need the owner.
 
@@ -23,22 +23,25 @@ the assistant without streaming, three languages, light and dark themes, offline
 | Ramadan | Fasting for any Hijri month, night prayer and reading plan, last ten nights, charity | Unit and browser tests |
 | Offline | Recovery from failed updates and removed files | Browser tests in Chromium |
 | Languages | Arabic text for the daily hadith, Azkar titles in Arabic, draft labels | A test for missing text. No fluent review yet |
-| Security | Secret search, security headers, updated packages | [SECURITY.md](SECURITY.md) |
+| Error reports | Problems in the app and the server get an id and reach the server log, without personal data | Unit and browser tests |
+| AI costs | Daily limits for each person and for the whole app, and a time limit for each answer | Unit tests |
+| Security | Secret search, security headers, updated packages, request limits | [SECURITY.md](SECURITY.md) |
 | Automation | GitHub Actions for all of the above | [ci.yml](../.github/workflows/ci.yml) |
 
 ## 3. Partly complete
 
-- **Azkar:** 10 entries are graded weak and 6 have no source. They carry a warning. Someone with knowledge must decide whether to keep them.
-- **Amharic and Arabic:** complete, but drafts. See [TRANSLATION_REVIEW.md](TRANSLATION_REVIEW.md).
-- **Reminders:** they appear only while the app is open, and the app says so. Reminders for a closed app need a push service.
+- **Azkar:** 10 entries are graded weak and 6 have no source. They carry a warning. Someone with knowledge must decide: [AZKAR_REVIEW.md](AZKAR_REVIEW.md).
+- **Amharic and Arabic:** complete, but drafts. The sheets for reviewers are in [TRANSLATION_REVIEW.md](TRANSLATION_REVIEW.md).
+- **Reminders:** they appear only while the app is open, and the app says so. What a closed app needs is in [PUSH_REMINDERS.md](PUSH_REMINDERS.md).
 - **Fasting, night prayer and charity records:** kept on one device, on purpose. The data download is the only copy.
 - **Assistant references:** a small library, searched by words and not by meaning.
+- **Error reports:** they reach the server log. The notice to a chat channel was tested with a stand-in only. See [MONITORING.md](MONITORING.md).
 
 ## 4. Missing
 
 - Push reminders for a closed app.
-- Error reporting from the live site.
 - A changed email address. For now: delete the account and make a new one.
+- Daily AI limits that survive a restart of the server. They are counted in memory.
 
 ## 5. Security concerns
 
@@ -51,7 +54,7 @@ the assistant without streaming, three languages, light and dark themes, offline
 | :--- | :--- |
 | Supabase | Migration 03, redirect addresses, a mail service, `SUPABASE_URL` and `SUPABASE_ANON_KEY` |
 | Render | The variables in [DEPLOYMENT.md](DEPLOYMENT.md), with `APP_URL` and at least one AI key |
-| Vercel | `VITE_API_BASE_URL`, and a new deployment. The last one GitHub recorded is from 25 September 2026 |
+| Vercel | Choose one of the four projects, `VITE_API_BASE_URL`, and a new deployment. The last one GitHub recorded is from 25 September 2026 |
 
 ## 7. Tests available
 
@@ -62,15 +65,14 @@ local Supabase stack, and optional tests that ask the real AI providers.
 
 - The hosted Supabase project: [checklist](SUPABASE_SETUP.md#5-checklist-for-the-hosted-project).
 - The real AI providers in three languages, with keys.
-- Real iPhones and Android phones, and Safari itself.
-- A screen reader by a person who uses one.
+- Real iPhones and Android phones, Safari itself, and a screen reader: [checklists](DEVICE_CHECKLISTS.md).
 
 ## 9. Production blockers
 
 1. The cleanup of the old history.
 2. The hosted Supabase project is not set up or tested with this version.
 3. No real AI provider has been tested with this version.
-4. Render and Vercel do not run this version yet.
+4. Render and Vercel do not run this version yet. Four Vercel projects build this repository, and one must be chosen.
 
 ## 10. Recommended order
 

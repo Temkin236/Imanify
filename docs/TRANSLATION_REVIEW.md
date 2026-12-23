@@ -13,13 +13,26 @@ This page is for the people who will review it.
 | Azkar titles | `frontend/src/data/azkarData.ts` | Draft | Draft |
 | Hadith about Laylatul Qadr | `frontend/src/data/laylatulQadr.json` | Draft | From the source |
 
+## Sheets to fill in
+
+| Language | Sheet | Texts |
+| :--- | :--- | ---: |
+| Amharic | [review/amharic.csv](review/amharic.csv) | 734 |
+| Arabic | [review/arabic.csv](review/arabic.csv) | 626 |
+
+They open in Excel, Google Sheets or LibreOffice. Each line has the original English, the present translation, where it is used, and empty columns for the reviewer:
+OK, better text, comment, and name with date.
+
+`npm run review:sheets` in `frontend` makes them again from the text in the app. It refuses to overwrite a sheet that has answers.
+
 ## How to review
 
-1. Open the app in the language, and go through every screen. Settings > Language changes it.
-2. Compare the meaning with `en.ts`, which has the same keys. Keep parts in braces, such as `{count}`, as they are.
-3. Religious text comes first: Azkar, then hadith. Compare with a published translation where one exists, and name it.
-4. Look at the words chosen for Taraweeh, rakat, suhoor, iftar, sadaqah and zakat. Prefer what people in Ethiopia say.
-5. Send a pull request or a list of corrections.
+1. Start with **1 Religious** in the first column, then **2 Worship words**, then the rest.
+2. Keep the app open in that language beside the sheet: Settings > Language. A text that is right in the sheet can be wrong on its button.
+3. Keep parts in braces, such as `{count}`, exactly as they are.
+4. For azkar and hadith, compare with a published translation where one exists, and name it in the comment.
+5. Look at the words chosen for Taraweeh, rakat, suhoor, iftar, sadaqah and zakat. Prefer what people in Ethiopia say.
+6. Send the sheet to the maintainer, who puts the corrections in the files above and fills in the record.
 
 Do not change the Arabic of a verse, hadith or dhikr without a source. `AZKAR_VERIFICATION.md` lists them.
 
