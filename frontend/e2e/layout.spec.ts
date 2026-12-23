@@ -18,7 +18,7 @@ for (const [width, languages] of [[320, ['en', 'am', 'ar']], [390, ['en', 'am', 
           if (document.documentElement.scrollWidth <= limit) return [];
           return [...document.querySelectorAll('main *')].filter((e) => {
             const box = e.getBoundingClientRect();
-            return !e.closest('.scroll-row') && box.width > 0 && (box.right > limit + 1 || box.left < -1);
+            return box.width > 0 && (box.right > limit + 1 || box.left < -1);
           }).map((e) => e.outerHTML.slice(0, 160));
         });
         expect.soft(wide, screen).toEqual([]);
@@ -26,3 +26,13 @@ for (const [width, languages] of [[320, ['en', 'am', 'ar']], [390, ['en', 'am', 
     });
   }
 }
+
+test('every Ramadan tool and azkar category is in view on a small phone', async ({ app }) => {
+  await app.setViewportSize({ width: 320, height: 800 });
+  for (const [screen, group, count] of [['ramadan', 'Ramadan tools', 4], ['azkar', 'Azkar category', 7]] as const) {
+    await open(app, screen);
+    const options = app.getByRole('group', { name: group }).getByRole('button');
+    await expect(options).toHaveCount(count);
+    for (const option of await options.all()) await expect(option).toBeInViewport({ ratio: 1 });
+  }
+});

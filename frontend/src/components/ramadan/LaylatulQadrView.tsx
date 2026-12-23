@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HandHeart, ScrollText, Sparkles } from 'lucide-react';
 import { AZKAR } from '../../data/azkarData';
 import { AZKAR_SOURCES } from '../../data/azkarSources';
 import qadr from '../../data/laylatulQadr.json';
@@ -40,7 +41,7 @@ export function LaylatulQadrView() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Section title={t('qadr.nights')}>
+      <Section title={t('qadr.nights')} icon={Sparkles}>
         <Notice>{t('qadr.unknown')}</Notice>
         <ul className="mt-4 grid grid-cols-5 gap-1.5">
           {nights.map(({ number, key }) => {
@@ -79,13 +80,13 @@ export function LaylatulQadrView() {
       </Section>
 
       <div className="space-y-4">
-        <Section title={t('qadr.dua')}>
+        <Section title={t('qadr.dua')} icon={HandHeart} className="card-feature">
           <p lang="ar" dir="rtl" className="font-arabic text-2xl leading-loose">{dua.arabic}</p>
           <p dir="ltr" className="mt-2 text-sm text-gold italic">{dua.transliteration}</p>
           {language !== 'ar' && <p lang={language} className="mt-2">{language === 'am' ? dua.amharic : dua.english}</p>}
           <SourceLink source={source.reference!} grade={source.grade} url={source.url!} />
         </Section>
-        <Section title={t('qadr.about')}>
+        <Section title={t('qadr.about')} icon={ScrollText}>
           <p lang="ar" className="quran-text text-2xl">{qadr.verses.map((v) => v.arabic).join(' ۝ ')}</p>
           {language !== 'ar' && <p lang={language} className="mt-3">{qadr.verses.map((v) => (language === 'am' ? v.amharic : v.english)).join(' ')}</p>}
           <Link to="quran" params={{ surah: 97 }} className="inline-flex min-h-11 items-center text-sm font-semibold text-aurora">{t('qadr.surah')}</Link>

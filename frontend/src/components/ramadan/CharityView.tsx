@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { HeartHandshake, Trash2 } from 'lucide-react';
+import { HandCoins, HeartHandshake, NotebookText, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePreferences } from '../../context/PreferencesContext';
 import { useWorship } from '../../context/WorshipContext';
@@ -52,7 +52,7 @@ export function CharityView() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Section title={t('charity.add')}>
+      <Section title={t('charity.add')} icon={HandCoins}>
         <Notice>{t('charity.privacy')}</Notice>
         <form onSubmit={add} className="mt-4 space-y-4">
           <Choice label={t('charity.kind')} value={kind} onChange={setKind} options={KINDS.map((value) => ({ value, label: t(`charity.${value}`) }))} />
@@ -80,8 +80,8 @@ export function CharityView() {
         </form>
       </Section>
 
-      <Section title={t('charity.log')}>
-        {entries.length === 0 ? <Empty icon={HeartHandshake} title={t('charity.empty')} /> : <>
+      <Section title={t('charity.log')} icon={NotebookText}>
+        {entries.length === 0 ? <Empty icon={HeartHandshake} title={t('charity.empty')}>{t('ramadan.encourage')}</Empty> : <>
           <p className="font-semibold">{t('charity.month', { month: HIJRI_MONTHS[language][toHijri(todayKey, hijriAdjust).month - 1], count: thisMonth.length })}</p>
           {totals.length > 0 && <p className="tabular text-xl font-bold text-gold">{totals.map(([code, total]) => money(total, code)).join(' + ')}</p>}
           <ul className="mt-3 divide-y divide-line">

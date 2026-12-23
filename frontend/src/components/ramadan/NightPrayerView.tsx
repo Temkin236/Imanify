@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, History, Minus, MoonStar, Plus, ScrollText, Trash2 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { useWorship } from '../../context/WorshipContext';
 import { useWorshipLog } from '../../hooks/useWorshipLog';
@@ -58,7 +58,7 @@ export function NightPrayerView() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Section title={t(isRamadan ? 'night.taraweeh' : 'night.title')}>
+      <Section title={t(isRamadan ? 'night.taraweeh' : 'night.title')} icon={MoonStar}>
         <div className="mb-3 flex items-center">
           <IconButton label={t('night.previous')} icon={ChevronLeft} className="rtl:-scale-x-100" onClick={() => setChosen(addDays(night, -1))} />
           <p className="min-w-0 flex-1 text-center" aria-live="polite">
@@ -93,7 +93,7 @@ export function NightPrayerView() {
       </Section>
 
       <div className="space-y-4">
-        <Section title={t('night.progress')}>
+        <Section title={t('night.progress')} icon={BookOpen}>
           <p className="mb-2 font-semibold">{lastRead ? t('night.reached', { place: name(lastRead) }) : t('night.notStarted')}</p>
           <Progress value={reached} max={TOTAL_AYAHS} label={t('night.progress')} />
           <p className="mt-1 text-sm text-muted">{t('night.ayahs', { done: reached, total: TOTAL_AYAHS })}</p>
@@ -102,7 +102,7 @@ export function NightPrayerView() {
             onChange={(juzPerNight) => setLog((l) => ({ ...l, juzPerNight }))} />
           <p className="mt-2 text-sm">{t('night.planText', { from: name(from), to: name(end) })}</p>
         </Section>
-        <Section title={t('night.log')}>
+        <Section title={t('night.log')} icon={History}>
           {nights.length === 0 ? <p className="text-muted">{t('night.empty')}</p> : (
             <ul className="divide-y divide-line">
               {nights.slice(0, RECENT).map(([day, n]) => (
@@ -116,7 +116,7 @@ export function NightPrayerView() {
             </ul>
           )}
         </Section>
-        <Section title={t('night.why')}>
+        <Section title={t('night.why')} icon={ScrollText}>
           <p>{t('night.hadith')}</p>
           <SourceLink source="Sahih al-Bukhari 2009" grade="Sahih" url="https://sunnah.com/bukhari:2009" />
         </Section>
