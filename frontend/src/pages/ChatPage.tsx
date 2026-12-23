@@ -108,7 +108,7 @@ export default function ChatPage() {
         return;
       }
       const status = error instanceof ApiError ? error.status : 0;
-      setFailure({ text, message: t(status === 0 ? 'chat.offline' : status === 429 ? 'chat.tooMany' : written ? 'chat.interrupted' : 'chat.failed') });
+      setFailure({ text, message: t(status === 0 ? 'chat.offline' : error instanceof ApiError && error.code === 'daily_limit' ? 'chat.dailyLimit' : status === 429 ? 'chat.tooMany' : written ? 'chat.interrupted' : 'chat.failed') });
     } finally {
       if (request.current === control) {
         request.current = null;

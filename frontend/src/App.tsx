@@ -25,11 +25,12 @@ const SCREENS: Record<Screen, ComponentType> = {
   about: lazy(() => import('./pages/AboutPage'))
 };
 
-function ScreenError() {
+function ScreenError({ errorId }: { errorId: string | null }) {
   const { t } = useI18n();
   return (
     <div className="space-y-3 py-10">
       <Notice kind="error">{t('common.screenFailed')}</Notice>
+      {errorId && <p className="text-sm text-muted">{t('common.errorId', { id: errorId })}</p>}
       <Button onClick={() => window.location.reload()}>{t('update.reload')}</Button>
     </div>
   );
@@ -54,7 +55,7 @@ function Screens() {
     <AuthProvider key={user.id} user={user}>
       <WorshipProvider>
         <AppShell>
-          <ErrorBoundary resetKey={tab} fallback={<ScreenError />}>
+          <ErrorBoundary resetKey={tab} fallback={(errorId) => <ScreenError errorId={errorId} />}>
             <Suspense fallback={<Loading lines={4} />}><Screen /></Suspense>
           </ErrorBoundary>
         </AppShell>

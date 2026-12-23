@@ -14,6 +14,8 @@ const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url)
 const siteHeaders = Object.fromEntries(vercel.headers.find(({ source }) => source === '/(.*)')!.headers.map(({ key, value }) => [key, value]));
 
 export default defineConfig({
+  // Vercel gives the commit. It is written in error reports.
+  define: { __RELEASE__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local') },
   plugins: [
     react(),
     tailwindcss(),

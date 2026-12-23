@@ -75,6 +75,7 @@ test.describe('without a service worker, which would have kept the old files', (
     await page.getByRole('link', { name: 'Calendar' }).first().click();
     await reloaded;
     await expect(page.getByText(/could not|failed/i).first()).toBeVisible();
+    await expect(page.getByText(/^Error code: [0-9a-f]{8}$/)).toBeVisible();
     await page.unroute(/assets\/CalendarPage/);
     await button(page, 'Reload').click();
     await expect(page.locator('main h1')).toHaveText('Calendar');

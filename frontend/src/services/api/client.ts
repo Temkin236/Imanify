@@ -11,7 +11,9 @@ export interface Session {
 
 /** `status` is 0 when the server could not be reached at all. */
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly name = 'ApiError';
+
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -36,8 +38,8 @@ async function call(path: string, init: RequestInit, token?: string): Promise<Re
     throw new ApiError('offline', 0);
   }
   if (response.ok) return response;
-  const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-  throw new ApiError(payload?.error ?? `Request failed (${response.status})`, response.status);
+  const payload = (await response.json().catch(() => null)) as { error?: string; code?: string } | null;
+  throw new ApiError(payload?.error ?? `Request failed (${response.status})`, response.status, payload?.code);
 }
 
 async function send<T>(path: string, init: RequestInit, token?: string): Promise<T> {

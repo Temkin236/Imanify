@@ -78,7 +78,7 @@ export default function SettingsPage() {
 
         <Section title={t('settings.privacy')}>
           <ul className="list-disc space-y-2 ps-5">
-            <li>{t('privacy.account')}</li><li>{t('privacy.device')}</li><li>{t('privacy.place')}</li><li>{t('privacy.ai')}</li>
+            <li>{t('privacy.account')}</li><li>{t('privacy.device')}</li><li>{t('privacy.place')}</li><li>{t('privacy.ai')}</li><li>{t('privacy.errors')}</li>
           </ul>
           <div className="mt-4 border-t border-line pt-4">
             <Button variant="danger" onClick={() => void clearDevice()}><Trash2 size={18} aria-hidden />{t('settings.clear')}</Button>
