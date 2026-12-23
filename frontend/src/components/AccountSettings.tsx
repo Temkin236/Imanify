@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Download, KeyRound, LogOut, MonitorX, UserX } from 'lucide-react';
+import { CircleUser, Download, KeyRound, LogOut, MonitorX, UserX } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n, type MessageKey } from '../i18n';
 import { toKey } from '../lib/dates';
@@ -53,7 +53,7 @@ export function AccountSettings() {
   };
 
   return (
-    <Section title={t('account.title')}>
+    <Section title={t('account.title')} icon={CircleUser}>
       <p className="mb-3 text-muted">{t('account.signedInAs')} <bdi className="font-semibold text-ink">{user.email}</bdi></p>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setOpen('password')}><KeyRound size={18} aria-hidden />{t('account.changePassword')}</Button>
