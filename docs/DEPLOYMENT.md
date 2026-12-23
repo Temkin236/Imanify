@@ -46,12 +46,12 @@ GitHub shows **four** Vercel projects that built this repository, last on 25 Sep
 | Project | Address to look at | Last build |
 | :--- | :--- | :--- |
 | `imanify-l91a` | https://imanify-l91a.vercel.app | Worked |
-| `imanify` | https://imanify.vercel.app | **Failed**, and so did the 29 builds before it. The site answers, so it must show an older build. This is the website address in the repository's About box |
+| `imanify` | https://imanify.vercel.app | **All 52 builds that GitHub recorded failed**, since March. The address answers all the same, so it may belong to one of the other projects or show a build made another way. It is the website address in the repository's About box |
 | `imanify-xect` | https://imanify-xect.vercel.app | Worked |
 | `imanify-dnwj` | Unknown. The obvious address does not open | Worked |
 
 1. In Vercel, open each project: **Settings > Domains** (its address), **Settings > Environment Variables** (is `VITE_API_BASE_URL` there?) and **Analytics** or **Logs** (is it visited?).
-2. Keep the one whose address people already have. `imanify` has the best name, but its builds must be repaired first. Read the build log, and check that its root directory is `frontend`.
+2. Keep the one whose address people already have. `imanify` has the best address. Look which project owns it. If it is the failing one, read its build log and check that its root directory is `frontend`.
 3. Put its address in `CORS_ORIGIN` and `APP_URL` on Render and in Supabase. **`render.yaml` names `imanify.vercel.app`. If you keep `imanify-l91a`, change both values, or the app cannot reach the API.**
 4. In the other projects, use **Settings > Git > Disconnect**. This can be undone. Delete a project only when nobody needs its address any more.
 
@@ -88,7 +88,8 @@ GitHub shows **four** Vercel projects that built this repository, last on 25 Sep
 | The database | Nothing. The migrations only add things and remove no data, so older code of this branch works with them. Restore the backup only if data was damaged |
 | The merge itself | `git revert -m 1 <merge commit>` in a new branch, then merge that. No force push |
 
-Never go back to a commit from before 22 December 2026: its sign-in was not safe. The deployments of September on Vercel are such commits.
+Never go back to a commit from before 22 December 2026: its sign-in was not safe, and the deployments of September on Vercel are such commits. So the first release has no
+older version to return to. If it fails, suspend the service on Render until the problem is fixed.
 
 ## When something does not work
 
