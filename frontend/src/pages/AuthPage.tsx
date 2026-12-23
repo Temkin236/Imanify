@@ -3,6 +3,7 @@ import { MailCheck } from 'lucide-react';
 import { Mark } from '../components/Brand';
 import { Credit, ThemeToggle } from '../components/layout/AppShell';
 import { MIN_PASSWORD, PasswordField } from '../components/PasswordField';
+import { Skyline, Stars } from '../components/Sky';
 import { OfflineBanner } from '../components/PwaStatus';
 import { Button, Choice, Notice } from '../components/ui';
 import { usePreferences } from '../context/PreferencesContext';
@@ -62,13 +63,15 @@ export function AuthPage() {
       <OfflineBanner />
       <div className="flex justify-end p-3"><ThemeToggle /></div>
       <main className="mx-auto grid w-full max-w-5xl flex-1 content-center gap-8 px-4 pb-10 lg:grid-cols-2 lg:gap-16">
-        <section className="self-center">
+        <section className="hero self-stretch p-6 pb-16 sm:p-10 sm:pb-28 lg:flex lg:flex-col lg:justify-center" data-sky="night">
+          <Stars />
+          <Skyline />
           <div className="flex items-center gap-3"><Mark size={52} /><span className="text-3xl font-bold">Imanify</span></div>
           <p className="mt-5 max-w-md text-xl font-semibold sm:text-2xl">{t('auth.welcome')}</p>
-          <p className="mt-2 max-w-md text-muted">{t('auth.about')}</p>
+          <p className="mt-2 max-w-md">{t('auth.about')}</p>
         </section>
 
-        <section className="card p-5 sm:p-7">
+        <section className="card tone-violet p-5 sm:p-7">
           {sent ? (
             <div className="space-y-4 text-center" role="status">
               <MailCheck size={40} className="mx-auto text-aurora" aria-hidden />

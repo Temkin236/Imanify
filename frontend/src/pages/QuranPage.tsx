@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Bookmark, BookOpen, Search, Trash2 } from 'lucide-react';
 import { SurahReader } from '../components/quran/SurahReader';
-import { Choice, Empty, IconButton, Loading, Notice, PageHeader, Section, useFeedback } from '../components/ui';
+import { Choice, Empty, IconButton, Loading, Notice, PageHeader, Section, useFeedback, type Tone } from '../components/ui';
 import { useWorship } from '../context/WorshipContext';
 import { JUZ_STARTS } from '../data/juz';
 import { useI18n } from '../i18n';
 import { Link, useRouter } from '../lib/router';
 import { isAyah, searchSurahs, surahInfo } from '../services/quran';
+
+const LIST_TONES: Tone[] = ['aurora', 'sapphire', 'violet', 'rose', 'gold', 'success'];
+const toneOf = (index: number) => LIST_TONES[index % LIST_TONES.length];
 
 type View = 'surah' | 'juz' | 'bookmarks';
 
@@ -28,10 +31,10 @@ function Library({ view }: { view: View }) {
   const { lastRead } = useWorship();
   return (
     <>
-      <PageHeader title={t('nav.quran')} subtitle={t('quran.subtitle')} />
+      <PageHeader title={t('nav.quran')} subtitle={t('quran.subtitle')} icon={BookOpen} sky="day" tone="gold" />
       {lastRead && (
-        <Link to="quran" params={{ surah: lastRead.surah, ayah: lastRead.ayah }} className="hero mb-4 flex min-h-20 items-center gap-4 p-4">
-          <BookOpen className="shrink-0 text-aurora" aria-hidden />
+        <Link to="quran" params={{ surah: lastRead.surah, ayah: lastRead.ayah }} className="card lift tone-gold mb-4 flex min-h-20 items-center gap-4 p-4">
+          <span className="badge badge-solid size-11"><BookOpen size={22} aria-hidden /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm">{t('home.continue')}</span>
             <span className="font-bold">{surahInfo(lastRead.surah).latin} · {t('quran.ayahOf', { ayah: lastRead.ayah, total: surahInfo(lastRead.surah).ayahs })}</span>
@@ -60,8 +63,8 @@ function SurahList() {
       <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {found.map((s) => (
           <li key={s.id}>
-            <Link to="quran" params={{ surah: s.id }} className="flex min-h-18 items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:border-aurora">
-              <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-xl bg-raised font-bold text-aurora">{s.id}</span>
+            <Link to="quran" params={{ surah: s.id }} className={`card lift flex min-h-18 items-center gap-3 p-3 tone-${toneOf(s.id)}`}>
+              <span className="badge tabular size-10 font-bold">{s.id}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{s.latin}</span>
                 <span className="block text-sm text-muted">{s.meaning} · {t('quran.ayahs', { count: s.ayahs })}</span>
@@ -81,8 +84,8 @@ function JuzList() {
     <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
       {JUZ_STARTS.map(([surah, ayah], i) => (
         <li key={i}>
-          <Link to="quran" params={{ surah, ayah }} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:border-aurora">
-            <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-xl bg-raised font-bold text-aurora">{i + 1}</span>
+          <Link to="quran" params={{ surah, ayah }} className={`card lift flex min-h-16 items-center gap-3 p-3 tone-${toneOf(i)}`}>
+            <span className="badge tabular size-10 font-bold">{i + 1}</span>
             <span><span className="block font-bold">{t('quran.juzNumber', { number: i + 1 })}</span><span className="text-sm text-muted">{t('quran.startsAt', { place: `${surahInfo(surah).latin} ${surah}:${ayah}` })}</span></span>
           </Link>
         </li>
@@ -97,7 +100,7 @@ function BookmarkList() {
   const { confirm, toast } = useFeedback();
   if (bookmarksState === 'loading' && bookmarks.length === 0) return <Loading />;
   return (
-    <Section title={t('quran.bookmarks')}>
+    <Section title={t('quran.bookmarks')} icon={Bookmark} tone="gold">
       {bookmarksState === 'error' && <Notice kind="warning" onRetry={reload}>{t('quran.bookmarksOffline')}</Notice>}
       {bookmarks.length === 0 && bookmarksState === 'ready' && <Empty icon={Bookmark} title={t('quran.noBookmarks')}>{t('quran.noBookmarksHint')}</Empty>}
       <ul className="divide-y divide-line">

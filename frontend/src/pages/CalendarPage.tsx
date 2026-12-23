@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, NotebookPen, Trash2 } from 'lucide-react';
+import { CalendarDays, CalendarHeart, ChevronLeft, ChevronRight, NotebookPen, Trash2 } from 'lucide-react';
 import { Button, Choice, IconButton, Notice, PageHeader, Section, useFeedback } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -60,12 +60,12 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.calendar')}>
+      <PageHeader title={t('nav.calendar')} icon={CalendarDays} sky="dusk" tone="rose">
         <Choice<System> label={t('calendar.system')} value={system} onChange={setSystem}
           options={[{ value: 'gregorian', label: t('calendar.gregorian') }, { value: 'hijri', label: t('calendar.hijri') }]} />
       </PageHeader>
       <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <section className="card p-3 sm:p-5">
+        <section className="card tone-rose p-3 sm:p-5">
           <div className="mb-3 flex items-center gap-1">
             <IconButton label={t('calendar.previous')} icon={ChevronLeft} className="rtl:-scale-x-100" onClick={() => select(system === 'hijri' ? hijriMonthStart(addDays(start, -1), adjust) : `${addDays(start, -1).slice(0, 7)}-01`)} />
             <h2 className="min-w-0 flex-1 text-center" aria-live="polite">
@@ -88,7 +88,7 @@ export default function CalendarPage() {
                 <li key={day} style={i === 0 ? { gridColumnStart: fromKey(day).getDay() + 1 } : undefined}>
                   <button type="button" onClick={() => select(day)} aria-pressed={day === selected} aria-current={isToday ? 'date' : undefined}
                     aria-label={[formatDate(day, language, { day: 'numeric', month: 'long' }), formatHijri(hijri, language), ...events.map((e) => t(`event.${e.id}`)), log.fasts[day] ? t(`ramadan.${log.fasts[day]}`) : '', notes[day] ? t('calendar.hasNote') : ''].filter(Boolean).join(', ')}
-                    className={`tabular relative flex h-14 w-full flex-col items-center justify-center rounded-xl border text-base font-bold transition hover:border-aurora ${isToday ? 'bg-primary text-on-primary' : ''} ${day === selected ? 'border-aurora ring-2 ring-aurora/40' : 'border-transparent'}`}>
+                    className={`tabular relative flex h-14 w-full flex-col items-center justify-center rounded-xl border text-base font-bold transition hover:border-aurora ${isToday ? 'btn-primary text-on-primary' : ''} ${day === selected ? 'border-aurora ring-2 ring-aurora/40' : 'border-transparent'}`}>
                     {main}<span className={`text-xs font-medium ${isToday ? '' : 'text-muted'}`}>{other}</span>
                     <span className="absolute top-1 end-1 flex gap-0.5">
                       {events.length > 0 && <span className="size-2 rounded-full bg-gold" />}
@@ -107,7 +107,7 @@ export default function CalendarPage() {
         </section>
 
         <div className="space-y-4">
-          <Section title={formatDate(selected, language, { weekday: 'long', day: 'numeric', month: 'long' })}>
+          <Section title={formatDate(selected, language, { weekday: 'long', day: 'numeric', month: 'long' })} tone="gold">
             <p className="font-semibold text-gold">{formatHijri(toHijri(selected, adjust), language)}</p>
             {datesOn(selected, adjust).map((event) => (
               <div key={event.id} className="mt-3 rounded-xl bg-raised/60 p-3">
@@ -129,7 +129,7 @@ export default function CalendarPage() {
             </div>
             <p className="mt-2 text-sm text-muted">{t('common.onDevice')}</p>
           </Section>
-          <Section title={t('home.upcoming')}>
+          <Section title={t('home.upcoming')} icon={CalendarHeart} tone="violet">
             <ul className="divide-y divide-line">
               {upcomingDates(todayKey, 5, adjust).map(({ date, event }) => (
                 <li key={event.id}><button type="button" onClick={() => select(date)} className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-start">

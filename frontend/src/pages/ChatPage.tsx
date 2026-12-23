@@ -168,7 +168,7 @@ export default function ChatPage() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-3xl flex-col">
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{t('nav.chat')}</h1>
+        <h1 className="title text-2xl font-bold sm:text-3xl">{t('nav.chat')}</h1>
         <div className="flex">
           <IconButton label={t('chat.new')} icon={SquarePen} disabled={!conversationId || busy} onClick={() => { open(''); box.current?.focus(); }} />
           <IconButton label={t('chat.history')} icon={History} onClick={() => setHistoryOpen(true)} />
@@ -177,7 +177,7 @@ export default function ChatPage() {
       </header>
       <Notice>{t('chat.disclaimer')}</Notice>
 
-      <div className="flex-1 space-y-4 py-5" role="log" aria-label={t('chat.log')} aria-busy={busy}>
+      <div className="tone-violet flex-1 space-y-4 py-5" role="log" aria-label={t('chat.log')} aria-busy={busy}>
         {loading && <Loading />}
         {loadFailed && <Notice kind="error" onRetry={() => setAttempt((n) => n + 1)}>{t('chat.loadFailed')}</Notice>}
         {!loading && !loadFailed && messages.length === 0 && (
@@ -185,7 +185,7 @@ export default function ChatPage() {
             <p>{t('chat.welcomeBody')}</p>
             <div className="mt-4 grid gap-2">
               {STARTERS.map((key) => (
-                <button key={key} type="button" disabled={busy} onClick={() => void ask(t(key))} className="min-h-11 rounded-xl border border-line bg-surface px-4 py-2 text-start font-semibold text-ink hover:border-violet">{t(key)}</button>
+                <button key={key} type="button" disabled={busy} onClick={() => void ask(t(key))} className="min-h-11 card lift px-4 py-2 text-start font-semibold text-ink">{t(key)}</button>
               ))}
             </div>
           </Empty>
@@ -222,7 +222,7 @@ export default function ChatPage() {
             <Square size={18} fill="currentColor" aria-hidden />
           </button>
         ) : (
-          <button type="submit" disabled={!draft.trim()} aria-label={t('chat.send')} className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary disabled:opacity-50">
+          <button type="submit" disabled={!draft.trim()} aria-label={t('chat.send')} className="btn-primary flex size-11 shrink-0 items-center justify-center rounded-xl text-on-primary disabled:opacity-50">
             <SendHorizontal size={20} className="rtl:-scale-x-100" aria-hidden />
           </button>
         )}
