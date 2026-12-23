@@ -4,9 +4,14 @@ import {
 } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2, RotateCcw, X, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import type { Sky } from '../../services/prayerTimes';
+import { Skyline, Stars } from '../Sky';
+
+/** The accent of a card. The classes are in index.css. */
+export type Tone = 'aurora' | 'gold' | 'violet' | 'sapphire' | 'rose' | 'success';
 
 const VARIANTS = {
-  primary: 'bg-primary text-on-primary hover:brightness-110',
+  primary: 'btn-primary text-on-primary hover:brightness-110',
   secondary: 'border border-line bg-raised text-ink hover:border-aurora',
   ghost: 'text-muted hover:bg-raised hover:text-ink',
   danger: 'border border-danger text-danger hover:bg-danger/10'
@@ -53,11 +58,28 @@ export function IconButton({ label, icon: Icon, active, filled, className = '', 
   );
 }
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+/** With an icon it is a card of night sky. Screens that open with such a card of their own leave the icon out. */
+export function PageHeader({ title, subtitle, icon: Icon, sky = 'night', tone = 'aurora', children }: {
+  title: string; subtitle?: string; icon?: LucideIcon; sky?: Sky; tone?: Tone; children?: ReactNode;
+}) {
+  if (Icon) {
+    return (
+      <header className={`hero tone-${tone} mb-5 flex flex-wrap items-center gap-4 p-5 sm:p-6`} data-sky={sky}>
+        <Stars />
+        <Skyline />
+        <span className="badge badge-solid size-13 rounded-2xl"><Icon size={26} aria-hidden /></span>
+        <div className="min-w-0 flex-[1_1_10rem]">
+          <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-0.5 break-words">{subtitle}</p>}
+        </div>
+        {children}
+      </header>
+    );
+  }
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        <h1 className="title text-2xl font-bold sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 break-words text-muted">{subtitle}</p>}
       </div>
       {children}
@@ -65,12 +87,12 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function Section({ title, icon: Icon, action, children, className = '' }: {
-  title: string; icon?: LucideIcon; action?: ReactNode; children: ReactNode; className?: string;
+export function Section({ title, icon: Icon, tone = 'aurora', action, children, className = '' }: {
+  title: string; icon?: LucideIcon; tone?: Tone; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={`card min-w-0 p-4 sm:p-5 ${className}`}>
+    <section aria-labelledby={id} className={`card tone-${tone} min-w-0 p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id={id} className="flex min-w-0 items-center gap-3 text-lg font-bold">
           {Icon && <span className="badge size-9"><Icon size={18} aria-hidden /></span>}
@@ -132,22 +154,22 @@ export function Progress({ value, max, label }: { value: number; max: number; la
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}
       className="h-2 overflow-hidden rounded-full bg-raised">
-      <div className="h-full rounded-full bg-linear-to-r from-primary to-aurora transition-[width] duration-500 rtl:bg-linear-to-l" style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
+      <div className="h-full rounded-full bg-linear-to-r from-primary to-tone transition-[width] duration-500 rtl:bg-linear-to-l" style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
     </div>
   );
 }
 
 /** The same as Progress, as a ring around a short text. */
-export function Ring({ value, max, label, size = 76, children }: {
-  value: number; max: number; label: string; size?: number; children: ReactNode;
+export function Ring({ value, max, label, size = 76, tone = 'aurora', children }: {
+  value: number; max: number; label: string; size?: number; tone?: Tone; children: ReactNode;
 }) {
   const share = max ? Math.min(1, value / max) : 0;
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}
-      className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      className={`tone-${tone} relative flex shrink-0 items-center justify-center`} style={{ width: size, height: size }}>
       <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="40" cy="40" r="35" fill="none" stroke="var(--raised)" strokeWidth="7" />
-        {share > 0 && <circle cx="40" cy="40" r="35" fill="none" stroke={share === 1 ? 'var(--gold)' : 'var(--aurora)'} strokeWidth="7" strokeLinecap="round"
+        <circle cx="40" cy="40" r="35" fill="none" stroke="color-mix(in srgb, var(--tone) 20%, var(--raised))" strokeWidth="7" />
+        {share > 0 && <circle cx="40" cy="40" r="35" fill="none" stroke={share === 1 ? 'var(--gold)' : 'var(--tone)'} strokeWidth="7" strokeLinecap="round"
           pathLength="1" strokeDasharray={`${share} 1`} className="transition-[stroke-dasharray] duration-500" />}
       </svg>
       <span className="tabular relative font-bold">{children}</span>
@@ -168,7 +190,7 @@ export function Switch({ checked, onChange, label, hint, disabled }: {
       <button
         id={id} type="button" role="switch" aria-checked={checked} aria-describedby={hint ? `${id}-hint` : undefined}
         disabled={disabled} onClick={() => onChange(!checked)}
-        className={`flex h-8 w-14 shrink-0 items-center rounded-full border p-1 transition disabled:opacity-50 ${checked ? 'border-primary bg-primary' : 'border-line bg-raised'}`}
+        className={`flex h-8 w-14 shrink-0 items-center rounded-full border p-1 transition disabled:opacity-50 ${checked ? 'btn-primary border-primary' : 'border-line bg-raised'}`}
       >
         <span className={`size-6 rounded-full transition ${checked ? 'translate-x-[1.375rem] bg-on-primary rtl:-translate-x-[1.375rem]' : 'bg-muted'}`} />
       </button>
@@ -185,7 +207,7 @@ export function Choice<T extends string | number>({ label, value, options, onCha
       {options.map((option) => (
         <button
           key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}
-          className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${option.value === value ? 'border-primary bg-primary text-on-primary' : tabs ? 'border-transparent text-muted hover:bg-raised hover:text-ink' : 'border-line bg-surface text-muted hover:border-aurora hover:text-ink'}`}
+          className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${option.value === value ? 'btn-primary border-primary text-on-primary' : tabs ? 'border-transparent text-muted hover:bg-raised hover:text-ink' : 'border-line bg-surface text-muted hover:border-aurora hover:text-ink'}`}
         >
           {option.icon && <option.icon size={18} className="shrink-0" aria-hidden />}
           <span className="min-w-0">{option.label}</span>

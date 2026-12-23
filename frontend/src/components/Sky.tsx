@@ -3,8 +3,20 @@ const STARS = [[6, 18, 1.4], [14, 62, 0.9], [23, 12, 1], [31, 78, 1.2], [39, 28,
 
 export function Stars() {
   return (
-    <svg className="stars" aria-hidden>
-      {STARS.map(([x, y, r], i) => <circle key={x} cx={`${x}%`} cy={`${y}%`} r={r} opacity="0.6" style={{ animationDelay: `${(i % 5) * -0.8}s` }} />)}
+    <>
+      <svg className="stars" aria-hidden>
+        {STARS.map(([x, y, r], i) => <circle key={x} cx={`${x}%`} cy={`${y}%`} r={r} opacity="0.6" style={{ animationDelay: `${(i % 5) * -0.8}s` }} />)}
+      </svg>
+      <span className="shooting-star" aria-hidden />
+    </>
+  );
+}
+
+/** Domes and minarets along the foot of a card. A drawing of no real place. */
+export function Skyline() {
+  return (
+    <svg className="skyline" viewBox="0 0 600 100" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <path d="M0 100V78H34V70Q34 56 52 48Q70 56 70 70V78H104V34H101V30H105L109 14L113 30H117V34H114V78H150V66H164Q164 44 196 32Q228 44 228 66H242V78H268V24H265V20H269L273 4L277 20H281V24H278V78H296V62H306Q306 34 350 18Q394 34 394 62H404V78H422V24H419V20H423L427 4L431 20H435V24H432V78H462V68H472Q472 52 494 43Q516 52 516 68H526V78H548V40H545V36H549L553 22L557 36H561V40H558V78H600V100Z" />
     </svg>
   );
 }

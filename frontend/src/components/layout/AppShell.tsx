@@ -128,8 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {NAV.map((item) => (
               <li key={item.tab}>
                 <Link to={item.tab} aria-current={item.tab === tab ? 'page' : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold transition ${item.tab === tab ? 'bg-raised text-aurora' : 'text-muted hover:bg-raised/60 hover:text-ink'}`}>
-                  <item.icon size={20} aria-hidden />{t(item.label)}
+                  className={`flex min-h-11 items-center gap-3 tone-${item.tone} rounded-xl px-2 font-semibold transition ${item.tab === tab ? 'bg-linear-to-r from-tone/25 to-transparent text-ink rtl:bg-linear-to-l' : 'text-muted hover:bg-raised/60 hover:text-ink'}`}>
+                  <span className={`badge size-8 ${item.tab === tab ? 'badge-solid' : ''}`}><item.icon size={18} aria-hidden /></span>{t(item.label)}
                 </Link>
               </li>
             ))}
@@ -173,16 +173,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             return (
               <li key={name} className="min-w-0">
                 <Link to={name} aria-current={name === tab ? 'page' : undefined}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold ${name === tab ? 'text-aurora' : 'text-muted'}`}>
-                  <item.icon size={22} aria-hidden /><span className="max-w-full truncate">{t(name === 'prayer' ? 'nav.prayerShort' : item.label)}</span>
+                  className={`flex h-16 flex-col items-center justify-center gap-1 px-1 tone-${item.tone} text-xs font-semibold ${name === tab ? 'text-tone' : 'text-muted'}`}>
+                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${name === tab ? 'bg-tone/20' : ''}`}><item.icon size={21} aria-hidden /></span><span className="max-w-full truncate">{t(name === 'prayer' ? 'nav.prayerShort' : item.label)}</span>
                 </Link>
               </li>
             );
           })}
           <li className="min-w-0">
             <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog"
-              className={`flex h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-semibold ${MOBILE_TABS.includes(tab) ? 'text-muted' : 'text-aurora'}`}>
-              <Menu size={22} aria-hidden /><span className="max-w-full truncate">{t('nav.more')}</span>
+              className={`flex h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-semibold tone-${current.tone} ${MOBILE_TABS.includes(tab) ? 'text-muted' : 'text-tone'}`}>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${MOBILE_TABS.includes(tab) ? '' : 'bg-tone/20'}`}><Menu size={21} aria-hidden /></span><span className="max-w-full truncate">{t('nav.more')}</span>
             </button>
           </li>
         </ul>
@@ -193,8 +193,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {moreItems.map((item) => (
             <li key={item.tab}>
               <Link to={item.tab} onClick={() => setMore(false)} aria-current={item.tab === tab ? 'page' : undefined}
-                className={`flex min-h-14 items-center gap-3 rounded-xl border border-line px-3 font-semibold ${item.tab === tab ? 'text-aurora' : ''}`}>
-                <item.icon size={20} className="shrink-0" aria-hidden /><span className="min-w-0">{t(item.label)}</span>
+                className={`flex min-h-14 items-center gap-3 card tone-${item.tone} px-3 font-semibold ${item.tab === tab ? 'text-tone' : ''}`}>
+                <span className="badge badge-solid size-9"><item.icon size={18} aria-hidden /></span><span className="min-w-0">{t(item.label)}</span>
               </Link>
             </li>
           ))}

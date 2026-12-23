@@ -4,11 +4,11 @@ import { useWorship } from '../context/WorshipContext';
 import { useI18n } from '../i18n';
 import { formatTime, toSeconds } from '../lib/dates';
 import { findNextPrayer, type Prayer, type TimeName } from '../services/prayerTimes';
-import { Loading, Notice, useFeedback } from './ui';
+import { Loading, Notice, useFeedback, type Tone } from './ui';
 
-const ROWS: Array<{ name: TimeName; icon: LucideIcon }> = [
-  { name: 'fajr', icon: Moon }, { name: 'sunrise', icon: Sunrise }, { name: 'dhuhr', icon: Sun },
-  { name: 'asr', icon: CloudSun }, { name: 'maghrib', icon: Sunset }, { name: 'isha', icon: Moon }
+const ROWS: Array<{ name: TimeName; icon: LucideIcon; tone: Tone }> = [
+  { name: 'fajr', icon: Moon, tone: 'violet' }, { name: 'sunrise', icon: Sunrise, tone: 'rose' }, { name: 'dhuhr', icon: Sun, tone: 'gold' },
+  { name: 'asr', icon: CloudSun, tone: 'gold' }, { name: 'maghrib', icon: Sunset, tone: 'rose' }, { name: 'isha', icon: Moon, tone: 'sapphire' }
 ];
 
 /** Times are looked up or calculated. A tick means the person marked the prayer themselves. */
@@ -24,17 +24,17 @@ export function PrayerList({ secondsNow }: { secondsNow: number }) {
   const record = prayers[schedule.todayKey];
   return (
     <ul className="divide-y divide-line">
-      {ROWS.map(({ name, icon: Icon }) => {
+      {ROWS.map(({ name, icon: Icon, tone }) => {
         const time = schedule.today![name];
         const due = secondsNow >= toSeconds(time);
         const isNext = !next?.tomorrow && next?.name === name;
         const done = name !== 'sunrise' && Boolean(record?.[name]);
         return (
-          <li key={name} className={`flex min-h-14 items-center gap-3 ${isNext ? '-mx-2 rounded-xl bg-raised/70 px-2' : ''}`}>
-            <Icon size={20} className={`shrink-0 ${isNext ? 'text-aurora' : 'text-muted'}`} aria-hidden />
-            <span className={`flex-1 font-semibold ${name === 'sunrise' ? 'text-muted' : ''}`}>
+          <li key={name} className={`flex min-h-14 items-center gap-2 sm:gap-3 ${isNext ? '-mx-2 rounded-xl bg-raised/70 px-2' : ''}`}>
+            <span className={`badge tone-${tone} size-9 ${isNext ? 'badge-solid' : ''}`}><Icon size={18} aria-hidden /></span>
+            <span className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 font-semibold ${name === 'sunrise' ? 'text-muted' : ''}`}>
               {t(`prayer.${name}`)}
-              {isNext && <span className="ms-2 rounded-full bg-raised px-2 py-0.5 text-xs text-aurora">{t('prayer.next')}</span>}
+              {isNext && <span className="rounded-full bg-raised px-2 py-0.5 text-xs text-aurora">{t('prayer.next')}</span>}
             </span>
             <time className="tabular font-semibold" dateTime={time}>{formatTime(time, language, prefs.hour12)}</time>
             {name === 'sunrise' ? <span className="w-11" /> : (
