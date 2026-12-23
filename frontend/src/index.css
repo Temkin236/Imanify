@@ -263,7 +263,7 @@
     z-index: -1;
     inset: auto 0 0;
     width: 100%;
-    height: min(46%, 6.5rem);
+    height: 72px;
     fill: var(--bg);
     opacity: 0.42;
   }

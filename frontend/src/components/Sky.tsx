@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /** Decoration only: a few fixed stars for the hours without sunlight. */
 const STARS = [[6, 18, 1.4], [14, 62, 0.9], [23, 12, 1], [31, 78, 1.2], [39, 28, 0.8], [47, 9, 1.3], [55, 70, 0.8], [63, 20, 1.1], [72, 44, 0.9], [81, 11, 1.4], [88, 66, 1], [95, 30, 1.2]];
 
@@ -14,9 +16,13 @@ export function Stars() {
 
 /** Domes and minarets along the foot of a card. A drawing of no real place. */
 export function Skyline() {
+  const id = useId();
   return (
-    <svg className="skyline" viewBox="0 0 600 100" preserveAspectRatio="xMidYMax slice" aria-hidden>
-      <path d="M0 100V78H34V70Q34 56 52 48Q70 56 70 70V78H104V34H101V30H105L109 14L113 30H117V34H114V78H150V66H164Q164 44 196 32Q228 44 228 66H242V78H268V24H265V20H269L273 4L277 20H281V24H278V78H296V62H306Q306 34 350 18Q394 34 394 62H404V78H422V24H419V20H423L427 4L431 20H435V24H432V78H462V68H472Q472 52 494 43Q516 52 516 68H526V78H548V40H545V36H549L553 22L557 36H561V40H558V78H600V100Z" />
+    <svg className="skyline" aria-hidden>
+      <pattern id={id} width="600" height="100" patternUnits="userSpaceOnUse" patternTransform="scale(0.72)">
+        <path d="M0 100V78H34V70Q34 56 52 48Q70 56 70 70V78H104V34H101V30H105L109 14L113 30H117V34H114V78H150V66H164Q164 44 196 32Q228 44 228 66H242V78H268V24H265V20H269L273 4L277 20H281V24H278V78H296V62H306Q306 34 350 18Q394 34 394 62H404V78H422V24H419V20H423L427 4L431 20H435V24H432V78H462V68H472Q472 52 494 43Q516 52 516 68H526V78H548V40H545V36H549L553 22L557 36H561V40H558V78H600V100Z" />
+      </pattern>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
     </svg>
   );
 }
