@@ -93,6 +93,13 @@ describe('azkar data', () => {
     }
   });
 
+  it('explains a reward that makes no sense alone', () => {
+    for (const { reward, rewardContext } of Object.values(AZKAR_SOURCES)) {
+      if (reward?.startsWith('It ')) expect(rewardContext).toBeTruthy();
+      if (rewardContext) expect(reward).toBeTruthy();
+    }
+  });
+
   it('has undamaged Arabic, Amharic and titles', () => {
     const arabic = /^[\u0600-\u06ff\s0-9—()،.]+$/;
     const amharic = /^[\u1200-\u139f\s0-9،!()«»…ﷺ።፣፤፦-]*$/;

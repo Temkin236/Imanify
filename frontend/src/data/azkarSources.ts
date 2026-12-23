@@ -14,6 +14,8 @@ export interface AzkarSource {
   url?: string;
   /** What the source promises. Only kept for verified entries. */
   reward?: string;
+  /** Our words, not the source's: the situation in the report, where the reward alone would not make sense. */
+  rewardContext?: string;
   /** What was corrected or is still open, for reviewers. */
   note?: string;
 }
@@ -85,6 +87,7 @@ export const AZKAR_SOURCES: Record<number, AzkarSource> = {
     grade: 'Sahih',
     url: 'https://sunnah.com/muslim:2709',
     reward: 'It would not have harmed you.',
+    rewardContext: 'A man said that a scorpion had stung him in the night. The Prophet ﷺ told him that if he had said these words in the evening:',
     note: 'Said in the evening in Muslim 2709; three times in Tirmidhi 3604, which At-Tirmidhi graded hasan.'
   },
   11: { status: 'verified', reference: 'Sahih Muslim 2692', grade: 'Sahih', url: 'https://sunnah.com/muslim:2692' },
