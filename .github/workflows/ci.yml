@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: No account data or environment file is tracked
+        run: |
+          if git ls-files | grep -E '(^|/)(users(\.backup)?\.json|\.env(\..+)?)$' | grep -v '\.env\.example$'; then
+            echo '::error::These files must not be in the repository.'; exit 1
+          fi
+      - name: Search all commits for keys
+        # --redact keeps whatever is found out of the log.
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact=100 --no-banner /repo
+      - name: Known problems in packages
+        run: |
+          (cd backend && npm audit --audit-level=moderate)
+          (cd frontend && npm audit --audit-level=moderate)
+
+  browser:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { browser: [chromium, firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ hashFiles('frontend/package-lock.json') }}
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: frontend
+      - run: npx playwright test --project ${{ matrix.browser }}
+        working-directory: frontend
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: 'browser-report-${{ matrix.browser }}', path: frontend/playwright-report, retention-days: 7 }
+
+  # A throwaway Supabase stack in Docker. It never touches the hosted project.
+  supabase:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      UNUSED: studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci && npm run build
+        working-directory: backend
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Start Supabase and run the migrations as the SQL editor would
+        run: |
+          npx --yes supabase@3.7.0 start --exclude "$UNUSED" > /dev/null
+          for file in backend/prisma/migrations/*.sql; do
+            psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q -f "$file"
+          done
+          key=$(npx supabase@3.7.0 status -o env | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
+          test -n "$key"
+          echo "::add-mask::$key"
+          {
+            echo "SUPABASE_TEST_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_TEST_ANON_KEY=$key"
+            echo "SUPABASE_TEST_MAIL_URL=http://127.0.0.1:54324"
+          } >> "$GITHUB_ENV"
+      - name: The account journey in a browser
+        run: npx playwright install --with-deps chromium && npx playwright test
+        working-directory: frontend
+      # The API tests make many accounts, so these are confirmed at once.
+      - name: API against Supabase
+        run: |
+          sed -i 's/^enable_confirmations = true/enable_confirmations = false/' supabase/config.toml
+          npx supabase@3.7.0 stop > /dev/null
+          npx supabase@3.7.0 start --exclude "$UNUSED" > /dev/null
+          cd backend && npx vitest run supabase.integration
+        env: { APP_URL: 'http://localhost:4173' }

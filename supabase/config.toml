@@ -1,0 +1,12 @@
+# Only for the local stack of the tests: `npx supabase start`. The hosted project is set up
+# in its dashboard, see docs/SUPABASE_SETUP.md. The tables come from backend/prisma/migrations.
+project_id = "imanify-test"
+
+[auth]
+site_url = "http://localhost:4173"
+additional_redirect_urls = ["http://localhost:4173/**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1s"

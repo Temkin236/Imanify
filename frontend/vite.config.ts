@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
@@ -6,7 +7,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 const DAY = 24 * 60 * 60;
 const icon = { src: '/icon-192.png', sizes: '192x192', type: 'image/png' };
 
+// The preview answers with the headers of the real site, so tests meet the same rules.
+const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
+  headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+};
+const siteHeaders = Object.fromEntries(vercel.headers.find(({ source }) => source === '/(.*)')!.headers.map(({ key, value }) => [key, value]));
+
 export default defineConfig({
+  // Vercel gives the commit. It is written in error reports.
+  define: { __RELEASE__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local') },
   plugins: [
     react(),
     tailwindcss(),
@@ -67,5 +76,6 @@ export default defineConfig({
     hmr: process.env.DISABLE_HMR !== 'true',
     proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } }
   },
+  preview: { headers: siteHeaders },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] }
 });

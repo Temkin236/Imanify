@@ -18,7 +18,7 @@ Browser (React, installable)
 - **Text** is in `src/i18n`. TypeScript and a test keep the three languages complete. Amharic and Arabic load when used.
 - **Colours** are CSS variables in `src/index.css`, with a dark and a light set.
 - **Service worker:** the app's own files are precached and public Quran text is kept once opened. API responses are never
-  cached. A new version waits until the person chooses to reload.
+  cached. A new version waits until the person chooses to reload. A file that a new deployment removed leads to one reload.
 
 ## Backend
 
@@ -28,6 +28,8 @@ Browser (React, installable)
   row level security applies.
 - **Assistant:** `ragService` finds references by matching words, not by meaning. If nothing matches it adds
   no references. `citationCheck` lists citations in an answer that are not in the library.
+- **Streaming:** `/chat/stream` sends the answer as server-sent events. Closing the connection cancels the request to the provider.
+  The next provider is asked only while nothing has been sent, and an answer that breaks off is not saved.
 - **Limits:** separate rate limits for sign-in, chat and general requests.
 
 ## Data kept per place
@@ -35,6 +37,7 @@ Browser (React, installable)
 | Account (Supabase) | Device only |
 | :--- | :--- |
 | Email, streak, milestones | Azkar counters |
-| Marked prayers | Fasting log and page goals |
+| Marked prayers | Fasting, night prayer and charity records, page goals |
 | Quran bookmarks and notes | Calendar notes and reflections |
-| Assistant conversations | Settings, last-read place, saved prayer times |
+| Assistant conversations | Place, reminders, saved prayer times |
+| Settings and reading place | |

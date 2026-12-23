@@ -29,7 +29,7 @@ export function DayArc({ times, secondsNow }: { times: DayTimes; secondsNow: num
 
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full" role="img" aria-label={t('home.arcLabel')} direction="ltr">
-      <path d={path} fill="none" stroke="var(--line)" strokeWidth="3" />
+      <path d={path} fill="none" stroke="var(--ink)" strokeOpacity="0.3" strokeWidth="3" />
       <path d={path} fill="none" stroke="var(--aurora)" strokeWidth="3" pathLength="1" strokeDasharray={`${share} 1`} />
       {POINTS.map((name) => {
         const seconds = toSeconds(times[name]);

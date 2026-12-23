@@ -35,6 +35,26 @@ export interface StoredMessage {
   createdAt: string;
 }
 
+export interface QuranProgress {
+  surah: number;
+  ayah: number;
+  at: string;
+}
+
+/** Follows the person between devices. Null means nothing was saved yet. */
+export interface UserState {
+  quranProgress: QuranProgress | null;
+  settings: Record<string, string | number | boolean> | null;
+}
+
+export interface UserExport {
+  profile: Profile;
+  state: UserState;
+  prayers: PrayerDay[];
+  bookmarks: Bookmark[];
+  conversations: Array<Conversation & { messages: StoredMessage[] }>;
+}
+
 /** Every method is already scoped to one authenticated user. */
 export interface UserDataStore {
   getProfile(): Promise<Profile>;
@@ -50,4 +70,8 @@ export interface UserDataStore {
   listMessages(conversationId: string): Promise<StoredMessage[]>;
   appendMessages(conversationId: string, messages: Array<Omit<StoredMessage, 'createdAt'>>): Promise<void>;
   deleteConversation(id: string): Promise<boolean>;
+  getState(): Promise<UserState>;
+  /** Changes only the parts that are given. */
+  saveState(change: Partial<UserState>): Promise<void>;
+  exportAll(): Promise<UserExport>;
 }

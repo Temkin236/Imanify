@@ -1,302 +1,127 @@
 /**
  * Unified AI Service
- * Main orchestrator for all AI providers with intelligent fallback and caching
+ * Tries the configured providers in order: Groq, Gemini, OpenRouter.
+ *
+ * Answers are never cached. Questions here are personal, and a shared cache
+ * would keep them in memory and hand one person's answer to another.
  */
 
+import budget from './aiBudget.js';
 import config from '../../utils/config.js';
 import { AppError } from '../../utils/errors.js';
-import GeminiProvider from './providers/geminiProvider.js';
-import GroqProvider from './providers/groqProvider.js';
-import OpenRouterProvider from './providers/openrouterProvider.js';
-import type BaseAIProvider from './providers/baseProvider.js';
-import type { AIResponse, AIMessage } from './providers/baseProvider.js';
+import type { AIMessage, AIResponse, BaseAIProvider, ProviderFailure, ProviderOptions } from './providers/baseProvider.js';
+import { ProviderError } from './providers/baseProvider.js';
+import GeminiProvider, { DEFAULT_GEMINI_MODEL } from './providers/geminiProvider.js';
+import GroqProvider, { DEFAULT_GROQ_MODEL } from './providers/groqProvider.js';
+import OpenRouterProvider, { DEFAULT_OPENROUTER_MODEL } from './providers/openrouterProvider.js';
 import promptManager, { type AssistantMode } from './promptManager.js';
 
-interface CacheEntry {
-  response: AIResponse;
-  timestamp: number;
+export type AnswerEvent =
+  | { type: 'text'; text: string }
+  | { type: 'end'; provider: string; tokensUsed: number; cutShort: boolean };
+
+export interface ProviderStatus {
+  name: string;
+  model: string;
+  /** What happened the last time this provider was asked. Null before the first question. */
+  last: { ok: boolean; reason?: ProviderFailure; at: string } | null;
 }
 
-interface ProviderError {
-  provider: string;
-  error: string;
+/** A provider that keeps sending a little at a time never looks idle, so the whole answer has a limit too. */
+const ANSWER_LIMIT_MS = 120_000;
+
+function configuredProviders(): BaseAIProvider[] {
+  const providers: BaseAIProvider[] = [];
+  const add = (
+    Provider: new (options: ProviderOptions) => BaseAIProvider,
+    apiKey: string | undefined, model: string | undefined, fallback: string
+  ) => {
+    if (apiKey?.trim()) providers.push(new Provider({ apiKey: apiKey.trim(), model: model || fallback }));
+  };
+  add(GroqProvider, config.get('groqApiKey'), config.get('groqModel'), DEFAULT_GROQ_MODEL);
+  add(GeminiProvider, config.get('geminiApiKey'), config.get('geminiModel'), DEFAULT_GEMINI_MODEL);
+  add(OpenRouterProvider, config.get('openrouterApiKey'), config.get('openrouterModel'), DEFAULT_OPENROUTER_MODEL);
+  return providers;
 }
 
-class UnifiedAIService {
-  private providers: BaseAIProvider[] = [];
-  private providerNames: string[] = [];
-  private responseCache: Map<string, CacheEntry> = new Map();
-  private readonly cacheTimeoutMs = 24 * 60 * 60 * 1000; // 24 hours
-  private readonly requestTimeoutMs = 30000; // 30 seconds
+export class UnifiedAIService {
+  private readonly last = new Map<string, NonNullable<ProviderStatus['last']>>();
 
-  constructor() {
-    this.initializeProviders();
-    this.cleanupCache();
-  }
-
-  /**
-   * Initialize all configured providers
-   */
-  private initializeProviders(): void {
-    console.log('[AIService] Initializing AI providers...');
-
-    // Priority 1: Groq (Fastest)
-    const groqKey = config.get('groqApiKey');
-    if (typeof groqKey === 'string' && groqKey.length > 0) {
-      const groqModel = config.get('groqModel');
-      this.providers.push(new GroqProvider(groqKey, groqModel));
-      this.providerNames.push('Groq');
-      console.log(`[AIService] ✓ Groq configured (priority 1, model: ${groqModel || 'openai/gpt-oss-120b'})`);
-    } else {
-      console.log('[AIService] ⚠ Groq not configured');
-    }
-
-    // Priority 2: Gemini (Reliable)
-    const geminiKey = config.get('geminiApiKey');
-    if (typeof geminiKey === 'string' && geminiKey.length > 0) {
-      const geminiModel = config.get('geminiModel');
-      this.providers.push(new GeminiProvider(geminiKey, geminiModel));
-      this.providerNames.push('Gemini');
-      console.log(`[AIService] ✓ Gemini configured (priority 2, model: ${geminiModel || 'gemini-2.5-flash'})`);
-    } else {
-      console.log('[AIService] ⚠ Gemini not configured');
-    }
-
-    // Priority 3: OpenRouter (Most models)
-    const openrouterKey = config.get('openrouterApiKey');
-    if (typeof openrouterKey === 'string' && openrouterKey.length > 0) {
-      const openrouterModel = config.get('openrouterModel');
-      this.providers.push(new OpenRouterProvider(openrouterKey, openrouterModel));
-      this.providerNames.push('OpenRouter');
-      console.log(`[AIService] ✓ OpenRouter configured (priority 3, model: ${openrouterModel || 'meta-llama/llama-3.3-70b-instruct:free'})`);
-    } else {
-      console.log('[AIService] ⚠ OpenRouter not configured');
-    }
-
-    if (this.providers.length === 0) {
-      console.warn(
-        '[AIService] ⚠ No AI providers configured — server will start; chat uses Islamic Knowledge Base fallback. Set GROQ_API_KEY, GEMINI_API_KEY, or OPENROUTER_API_KEY on Render.'
-      );
-      return;
-    }
-
+  constructor(
+    private readonly providers: BaseAIProvider[] = configuredProviders(),
+    private readonly answerLimitMs = ANSWER_LIMIT_MS
+  ) {
     console.log(
-      `[AIService] ✓ Ready with ${this.providers.length} provider(s): ${this.providerNames.join(', ')}`
+      providers.length
+        ? `[AIService] Providers in order: ${providers.map((p) => `${p.name} (${p.model})`).join(', ')}`
+        : '[AIService] No AI key is set. Chat answers from the reference library only.'
     );
   }
 
+  private note(provider: BaseAIProvider, reason?: ProviderFailure): void {
+    this.last.set(provider.name, { ok: !reason, ...(reason && { reason }), at: new Date().toISOString() });
+  }
+
   /**
-   * Main chat endpoint - generates response with intelligent fallback
+   * Streams one answer. Another provider takes over only while nothing has been
+   * sent yet, so two half answers are never joined into one.
    */
-  async generateResponse(
+  async *streamAnswer(
     messages: AIMessage[],
-    mode: AssistantMode = 'general'
-  ): Promise<AIResponse> {
-    if (this.providers.length === 0) {
-      throw new AppError(
-        'No AI providers configured. Using offline Islamic knowledge base.',
-        503
-      );
-    }
-
-    // Get system prompt for mode
+    mode: AssistantMode = 'general',
+    signal?: AbortSignal
+  ): AsyncGenerator<AnswerEvent> {
     const systemPrompt = promptManager.getSystemPrompt(mode);
-
-    // Check cache first
-    const cacheKey = this.getCacheKey(messages, mode);
-    const cached = this.getFromCache(cacheKey);
-    if (cached) {
-      console.log('[AIService] ✓ Returning cached response');
-      return { ...cached, cached: true };
-    }
-
-    const errors: ProviderError[] = [];
-
-    // Try each provider in prioritized order (Fastest first, with automatic fallback)
-    for (let i = 0; i < this.providers.length; i++) {
-      const provider = this.providers[i];
-      const providerName = this.providerNames[i];
-
+    const tooLong = AbortSignal.timeout(this.answerLimitMs);
+    const stop = signal ? AbortSignal.any([signal, tooLong]) : tooLong;
+    for (const provider of this.providers) {
+      if (tooLong.aborted) break;
+      if (!budget.takeRequest()) {
+        console.warn('[AIService] The daily limit of AI requests is reached. The reference library answers until tomorrow.');
+        break;
+      }
+      let wrote = false;
+      let tokensUsed = 0;
+      let cutShort = false;
       try {
-        console.log(
-          `[AIService] Attempting provider: ${providerName} (${i + 1}/${this.providers.length})`
-        );
-
-        // Generate response directly with provider timeout
-        const response = await this.withTimeout(
-          provider.generateResponse(messages, systemPrompt),
-          this.requestTimeoutMs
-        );
-
-        // Cache the response
-        this.saveToCache(cacheKey, response);
-
-        console.log(
-          `[AIService] ✓ Response from ${providerName} (${response.responseTime}ms)`
-        );
-        return response;
-      } catch (error) {
-        const errorMsg =
-          error instanceof Error ? error.message : 'Unknown error';
-        console.warn(
-          `[AIService] ✗ ${providerName} failed: ${errorMsg}`
-        );
-        errors.push({
-          provider: providerName,
-          error: errorMsg
-        });
-      }
-    }
-
-    // All providers failed
-    const errorDetails = errors
-      .map((e) => `${e.provider}: ${e.error}`)
-      .join('; ');
-
-    console.error(
-      `[AIService] ❌ All providers failed: ${errorDetails}`
-    );
-
-    throw new AppError(
-      `Unable to generate response. All AI providers failed. Please try again later.`,
-      503
-    );
-  }
-
-  /**
-   * Batch generate responses for multiple messages
-   */
-  async generateBatch(
-    messagesList: AIMessage[][],
-    mode: AssistantMode = 'general'
-  ): Promise<AIResponse[]> {
-    return Promise.all(
-      messagesList.map((messages) => this.generateResponse(messages, mode))
-    );
-  }
-
-  /**
-   * Whether at least one cloud AI provider is configured
-   */
-  hasProviders(): boolean {
-    return this.providers.length > 0;
-  }
-
-  /**
-   * Get provider status for health checks
-   */
-  async getStatus(): Promise<{
-    providers: Array<{ name: string; available: boolean }>;
-    cacheSize: number;
-    totalMessages: number;
-  }> {
-    if (this.providers.length === 0) {
-      return {
-        providers: [],
-        cacheSize: this.responseCache.size,
-        totalMessages: 0
-      };
-    }
-
-    const providerStatus = await Promise.all(
-      this.providers.map(async (provider, index) => ({
-        name: this.providerNames[index],
-        available: await provider.isAvailable().catch(() => false)
-      }))
-    );
-
-    return {
-      providers: providerStatus,
-      cacheSize: this.responseCache.size,
-      totalMessages: this.providers.length
-    };
-  }
-
-  // ============= CACHE MANAGEMENT =============
-
-  private getCacheKey(messages: AIMessage[], mode: string): string {
-    const messageText = messages
-      .map((m) => `${m.role}:${m.content}`)
-      .join('|');
-    return Buffer.from(`${mode}:${messageText}`).toString('base64');
-  }
-
-  private getFromCache(key: string): AIResponse | null {
-    const entry = this.responseCache.get(key);
-    if (!entry) return null;
-
-    const age = Date.now() - entry.timestamp;
-    if (age > this.cacheTimeoutMs) {
-      this.responseCache.delete(key);
-      return null;
-    }
-
-    return entry.response;
-  }
-
-  private saveToCache(key: string, response: AIResponse): void {
-    // Limit cache size to 100 entries
-    if (this.responseCache.size >= 100) {
-      const firstKey = this.responseCache.keys().next().value as string;
-      if (firstKey) {
-        this.responseCache.delete(firstKey);
-      }
-    }
-
-    this.responseCache.set(key, {
-      response,
-      timestamp: Date.now()
-    });
-  }
-
-  private cleanupCache(): void {
-    // Cleanup old cache entries every hour
-    setInterval(() => {
-      const now = Date.now();
-      for (const [key, entry] of this.responseCache) {
-        if (now - entry.timestamp > this.cacheTimeoutMs) {
-          this.responseCache.delete(key);
+        for await (const part of provider.stream(messages, systemPrompt, stop)) {
+          tokensUsed = part.tokens ?? tokensUsed;
+          cutShort ||= part.finish === 'length';
+          if (part.text) {
+            wrote = true;
+            yield { type: 'text', text: part.text };
+          }
         }
+        this.note(provider);
+        yield { type: 'end', provider: provider.name, tokensUsed, cutShort };
+        return;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        const failure = error instanceof ProviderError ? error : new ProviderError(provider.name, tooLong.aborted ? 'timeout' : 'unavailable');
+        this.note(provider, failure.reason);
+        console.warn(`[AIService] ${failure.message}`);
+        if (wrote) throw failure;
       }
-      console.log(
-        `[AIService] Cache cleanup: ${this.responseCache.size} entries remaining`
-      );
-    }, 60 * 60 * 1000).unref();
+    }
+    throw new AppError('No AI provider could answer', 503);
   }
 
-  // ============= UTILITIES =============
-
-  private async withTimeout<T>(
-    promise: Promise<T>,
-    timeoutMs: number
-  ): Promise<T> {
-    return Promise.race([
-      promise,
-      new Promise<T>((_, reject) =>
-        setTimeout(
-          () =>
-            reject(
-              new Error(`Operation timed out after ${timeoutMs}ms`)
-            ),
-          timeoutMs
-        )
-      )
-    ]);
+  async generateResponse(messages: AIMessage[], mode: AssistantMode = 'general'): Promise<AIResponse> {
+    const started = Date.now();
+    let text = '';
+    for await (const event of this.streamAnswer(messages, mode)) {
+      if (event.type === 'text') text += event.text;
+      else {
+        const model = this.providers.find((p) => p.name === event.provider)!.model;
+        return { text, provider: event.provider, tokensUsed: event.tokensUsed, responseTime: Date.now() - started, model };
+      }
+    }
+    throw new AppError('No AI provider could answer', 503);
   }
 
-  /**
-   * Get assistant modes
-   */
-  getAssistantModes(): string[] {
-    return promptManager.getAvailableModes();
-  }
-
-  /**
-   * Clear cache (admin only)
-   */
-  clearCache(): void {
-    this.responseCache.clear();
-    console.log('[AIService] Cache cleared');
+  /** Reports past results. It never sends a test question, which would let visitors spend the quota. */
+  getStatus(): ProviderStatus[] {
+    return this.providers.map((p) => ({ name: p.name, model: p.model, last: this.last.get(p.name) ?? null }));
   }
 }
 

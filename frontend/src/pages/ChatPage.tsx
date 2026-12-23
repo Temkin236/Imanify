@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  BookOpen, Copy, ExternalLink, History, MessageCircle, Mic, RefreshCw, SendHorizontal, SquarePen, Trash2, Volume2
+  BookOpen, Copy, ExternalLink, History, MessageCircle, Mic, RefreshCw, SendHorizontal, Square, SquarePen, Trash2, Volume2
 } from 'lucide-react';
 import { Markdown } from '../components/chat/Markdown';
 import { Dialog, Empty, IconButton, Loading, Notice, useFeedback } from '../components/ui';
@@ -17,6 +17,8 @@ interface Message {
   content: string;
   /** Only present on answers from this visit. The server stores the text alone. */
   answer?: ChatAnswer;
+  /** The person pressed stop, so this is only the first part. */
+  stopped?: boolean;
 }
 
 const STARTERS: MessageKey[] = ['chat.anxious', 'chat.grateful', 'chat.sad', 'chat.guidance'];
@@ -32,7 +34,9 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(Boolean(conversationId));
   const [loadFailed, setLoadFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** The answer as far as it is written, or null when none is being written. */
+  const [writing, setWriting] = useState<string | null>(null);
+  const busy = writing !== null;
   const [failure, setFailure] = useState<{ text: string; message: string } | null>(null);
   const [draft, setDraft] = useState(params.get('ask') ?? '');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -41,6 +45,7 @@ export default function ChatPage() {
   const box = useRef<HTMLTextAreaElement>(null);
   /** A conversation started here is already on screen, so it must not be loaded over. */
   const startedHere = useRef('');
+  const request = useRef<AbortController | null>(null);
 
   const addDictation = useCallback((text: string) => setDraft((d) => (d ? `${d} ${text}` : text)), []);
   const dictation = useDictation(language, addDictation, useCallback(() => toast(t('chat.voiceFailed'), 'error'), [toast, t]));
@@ -62,7 +67,15 @@ export default function ChatPage() {
   useEffect(() => {
     if (messages.length > 0 || busy) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages, busy]);
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => {
+    // Follows the text while it grows, unless the person has scrolled up to read.
+    const bottom = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+    if (writing && bottom < 240) end.current?.scrollIntoView({ block: 'end' });
+  }, [writing]);
+  useEffect(() => () => {
+    request.current?.abort();
+    window.speechSynthesis?.cancel();
+  }, []);
 
   const ask = async (question: string, isRetry = false) => {
     const text = question.trim();
@@ -76,20 +89,40 @@ export default function ChatPage() {
     if (!isRetry) setMessages((all) => [...all, { role: 'user', content: text }]);
     setDraft('');
     setFailure(null);
-    setBusy(true);
+    setWriting('');
+    const control = new AbortController();
+    request.current = control;
+    let written = '';
     try {
-      const answer = await api.ask(id, text);
-      setMessages((all) => [...all, { role: 'assistant', content: answer.response, answer }]);
+      const answer = await api.ask(id, text, (part) => {
+        written += part;
+        if (!control.signal.aborted) setWriting(written);
+      }, control.signal);
+      setMessages((all) => [...all, { role: 'assistant', content: written, answer }]);
     } catch (error) {
+      if (control.signal.aborted) {
+        // Leaving for another conversation also ends the request. Then nothing is shown here.
+        if (request.current !== control) return;
+        if (written.trim()) setMessages((all) => [...all, { role: 'assistant', content: written, stopped: true }]);
+        else setFailure({ text, message: t('chat.stoppedEarly') });
+        return;
+      }
       const status = error instanceof ApiError ? error.status : 0;
-      setFailure({ text, message: t(status === 0 ? 'chat.offline' : status === 429 ? 'chat.tooMany' : 'chat.failed') });
+      setFailure({ text, message: t(status === 0 ? 'chat.offline' : error instanceof ApiError && error.code === 'daily_limit' ? 'chat.dailyLimit' : status === 429 ? 'chat.tooMany' : written ? 'chat.interrupted' : 'chat.failed') });
     } finally {
-      setBusy(false);
+      if (request.current === control) {
+        request.current = null;
+        setWriting(null);
+      }
     }
   };
 
   const open = (id: string) => {
     startedHere.current = '';
+    const running = request.current;
+    request.current = null;
+    running?.abort();
+    setWriting(null);
     setMessages([]);
     setFailure(null);
     setLoadFailed(false);
@@ -135,7 +168,7 @@ export default function ChatPage() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-3xl flex-col">
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{t('nav.chat')}</h1>
+        <h1 className="title text-2xl font-bold sm:text-3xl">{t('nav.chat')}</h1>
         <div className="flex">
           <IconButton label={t('chat.new')} icon={SquarePen} disabled={!conversationId || busy} onClick={() => { open(''); box.current?.focus(); }} />
           <IconButton label={t('chat.history')} icon={History} onClick={() => setHistoryOpen(true)} />
@@ -144,7 +177,7 @@ export default function ChatPage() {
       </header>
       <Notice>{t('chat.disclaimer')}</Notice>
 
-      <div className="flex-1 space-y-4 py-5" role="log" aria-label={t('chat.log')} aria-busy={busy}>
+      <div className="tone-violet flex-1 space-y-4 py-5" role="log" aria-label={t('chat.log')} aria-busy={busy}>
         {loading && <Loading />}
         {loadFailed && <Notice kind="error" onRetry={() => setAttempt((n) => n + 1)}>{t('chat.loadFailed')}</Notice>}
         {!loading && !loadFailed && messages.length === 0 && (
@@ -152,7 +185,7 @@ export default function ChatPage() {
             <p>{t('chat.welcomeBody')}</p>
             <div className="mt-4 grid gap-2">
               {STARTERS.map((key) => (
-                <button key={key} type="button" disabled={busy} onClick={() => void ask(t(key))} className="min-h-11 rounded-xl border border-line bg-surface px-4 py-2 text-start font-semibold text-ink hover:border-violet">{t(key)}</button>
+                <button key={key} type="button" disabled={busy} onClick={() => void ask(t(key))} className="min-h-11 card lift px-4 py-2 text-start font-semibold text-ink">{t(key)}</button>
               ))}
             </div>
           </Empty>
@@ -162,6 +195,9 @@ export default function ChatPage() {
         ) : (
           <div key={i} className="rounded-2xl border border-line border-s-2 border-s-violet bg-surface p-4">
             <Markdown text={message.content} />
+            {message.stopped && <p className="mt-3 text-sm text-muted">{t('chat.stopped')}</p>}
+            {message.answer?.cutShort && <div className="mt-3"><Notice kind="warning">{t('chat.cutShort')}</Notice></div>}
+            {message.answer?.fallback && <p className="mt-3 text-sm text-muted">{t('chat.fallback')}</p>}
             {message.answer && <Sources answer={message.answer} />}
             <div className="mt-2 flex flex-wrap">
               <IconButton label={t('common.copy')} icon={Copy} onClick={() => void copy(message.content)} />
@@ -170,7 +206,8 @@ export default function ChatPage() {
             </div>
           </div>
         ))}
-        {busy && <p role="status" className="flex items-center gap-3 text-muted"><span className="skeleton size-3 rounded-full bg-violet" />{t('chat.thinking')}</p>}
+        {writing && <div className="rounded-2xl border border-line border-s-2 border-s-violet bg-surface p-4"><Markdown text={writing} /></div>}
+        {busy && <p role="status" className="flex items-center gap-3 text-muted"><span className="skeleton size-3 rounded-full bg-violet" />{t(writing ? 'chat.writing' : 'chat.thinking')}</p>}
         {failure && <Notice kind="error" onRetry={() => void ask(failure.text, true)}>{failure.message}</Notice>}
         <div ref={end} className="scroll-mb-40" />
       </div>
@@ -180,9 +217,15 @@ export default function ChatPage() {
         <textarea ref={box} id="question" rows={1} maxLength={MAX_LENGTH} dir="auto" value={draft} placeholder={t('chat.placeholder')} onKeyDown={onKey} onChange={(e) => setDraft(e.target.value)}
           className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 outline-none placeholder:text-muted" />
         {dictation.supported && <IconButton label={t(dictation.listening ? 'chat.stopVoice' : 'chat.voice')} icon={Mic} active={dictation.listening} onClick={dictation.toggle} />}
-        <button type="submit" disabled={!draft.trim() || busy} aria-label={t('chat.send')} className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary disabled:opacity-50">
-          <SendHorizontal size={20} className="rtl:-scale-x-100" aria-hidden />
-        </button>
+        {busy ? (
+          <button type="button" onClick={() => request.current?.abort()} aria-label={t('chat.stop')} title={t('chat.stop')} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-raised text-ink">
+            <Square size={18} fill="currentColor" aria-hidden />
+          </button>
+        ) : (
+          <button type="submit" disabled={!draft.trim()} aria-label={t('chat.send')} className="btn-primary flex size-11 shrink-0 items-center justify-center rounded-xl text-on-primary disabled:opacity-50">
+            <SendHorizontal size={20} className="rtl:-scale-x-100" aria-hidden />
+          </button>
+        )}
       </form>
       <HistoryDialog open={historyOpen} current={conversationId} onClose={() => setHistoryOpen(false)} onOpen={open} />
     </div>

@@ -1,16 +1,23 @@
 import { AppError } from '../../utils/errors.js';
 import { getUser, updateUser } from '../database.js';
 import type {
-  Bookmark, Conversation, PrayerDay, Profile, StoredMessage, UserDataStore
+  Bookmark, Conversation, PrayerDay, Profile, StoredMessage, UserDataStore, UserExport, UserState
 } from './types.js';
 
 interface UserRecord {
   prayers: Map<string, PrayerDay>;
   bookmarks: Map<string, Bookmark>;
+  state: UserState;
 }
 
 const records = new Map<string, UserRecord>();
 const conversations = new Map<string, Conversation & { userId: string; messages: StoredMessage[] }>();
+
+/** Removes everything that belongs to a deleted account. */
+export function forgetUser(userId: string): void {
+  records.delete(userId);
+  for (const [id, conversation] of [...conversations]) if (conversation.userId === userId) conversations.delete(id);
+}
 
 /** Development and test store. Worship data lives in memory and is lost on restart. */
 export class MemoryUserDataStore implements UserDataStore {
@@ -19,7 +26,7 @@ export class MemoryUserDataStore implements UserDataStore {
   private get record(): UserRecord {
     let record = records.get(this.userId);
     if (!record) {
-      record = { prayers: new Map(), bookmarks: new Map() };
+      record = { prayers: new Map(), bookmarks: new Map(), state: { quranProgress: null, settings: null } };
       records.set(this.userId, record);
     }
     return record;
@@ -104,5 +111,26 @@ export class MemoryUserDataStore implements UserDataStore {
 
   async deleteConversation(id: string): Promise<boolean> {
     return this.owned(id) ? conversations.delete(id) : false;
+  }
+
+  async getState(): Promise<UserState> {
+    return { ...this.record.state };
+  }
+
+  async saveState(change: Partial<UserState>): Promise<void> {
+    Object.assign(this.record.state, change);
+  }
+
+  async exportAll(): Promise<UserExport> {
+    const conversations = await this.listConversations();
+    return {
+      profile: await this.getProfile(),
+      state: await this.getState(),
+      prayers: await this.listPrayers('0000-01-01', '9999-12-31'),
+      bookmarks: await this.listBookmarks(),
+      conversations: await Promise.all(
+        conversations.map(async (c) => ({ ...c, messages: await this.listMessages(c.id) }))
+      )
+    };
   }
 }

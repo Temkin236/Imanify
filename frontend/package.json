@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "review:sheets": "node scripts/review-sheets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -26,6 +28,8 @@
     "vite-plugin-pwa": "^1.2.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -33,7 +37,7 @@
     "tailwindcss": "^4.1.14",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "description": "Imanify web app: Quran, azkar, prayer times, qibla and an AI assistant",
   "author": "Temkin Abdulmelik (https://github.com/Temkin236)",
@@ -41,5 +45,10 @@
     "type": "git",
     "url": "git+https://github.com/Temkin236/Imanify.git",
     "directory": "frontend"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.9"
+    }
   }
 }

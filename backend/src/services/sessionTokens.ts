@@ -30,6 +30,12 @@ export function revokeToken(token: string): void {
   localSessions.delete(token);
 }
 
+/** Ends every local session of the person who holds this token. */
+export function revokeAllLocalSessions(token: string): void {
+  const owner = localSessions.get(token)?.id;
+  for (const [key, user] of [...localSessions]) if (user.id === owner) revokeToken(key);
+}
+
 export function isTokenRevoked(token: string): boolean {
   return (revoked.get(digest(token)) ?? 0) > Date.now();
 }

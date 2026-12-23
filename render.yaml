@@ -2,25 +2,40 @@ services:
   - type: web
     name: imanify-backend
     runtime: node
-    runtimeVersion: "20"
     region: oregon
     plan: free
     rootDir: backend
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/server.js
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "3000"
       - key: CORS_ORIGIN
         value: "https://imanify.vercel.app,https://imanify-8.onrender.com,http://localhost:3001,http://localhost:5173"
+      # Password reset emails lead here. Change it if the app moves.
+      - key: APP_URL
+        value: "https://imanify.vercel.app"
       - key: GROQ_API_KEY
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      # People report three proxies on Render. Check it with yourAddress in /api/health.
+      - key: TRUST_PROXY_HOPS
+        value: "3"
+      # Daily limits on AI use. See backend/.env.example.
+      - key: AI_DAILY_LIMIT_PER_PERSON
+        value: "60"
+      - key: AI_DAILY_LIMIT_TOTAL
+        value: "1500"
+      # Optional. Gets a short notice about errors. See docs/MONITORING.md.
+      - key: ERROR_WEBHOOK_URL
         sync: false
       - key: SUPABASE_URL
         sync: false

@@ -5,6 +5,7 @@ import { emptyProgress, type AzkarProgress } from '../services/azkar';
 import { api, type Bookmark, type PrayerRecord } from '../services/api';
 import { PRAYERS, type Prayer } from '../services/prayerTimes';
 import { usePrayerTimes, type PrayerSchedule } from '../hooks/usePrayerTimes';
+import { useAccountSync } from '../hooks/useAccountSync';
 import { useAuth } from './AuthContext';
 
 export interface LastRead {
@@ -96,6 +97,7 @@ export function WorshipProvider({ children }: { children: ReactNode }) {
   const setLastRead = useCallback((surah: number, ayah: number) => {
     saveLastRead({ surah, ayah, at: new Date().toISOString() });
   }, [saveLastRead]);
+  useAccountSync(user.id, lastRead, saveLastRead);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   const value = useMemo(() => ({

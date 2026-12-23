@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  BookOpen, CalendarDays, CloudSun, Compass, ExternalLink, HandHeart, Headphones, MessageCircle, Moon, MoonStar, Sunrise,
+  BookOpen, CalendarDays, CalendarHeart, Clock, CloudSun, Compass, ExternalLink, Flame, HandHeart, Headphones, History, ListChecks, MessageCircle,
+  Moon, MoonStar, PenLine, Quote, ScrollText, Sunrise,
   type LucideIcon
 } from 'lucide-react';
 import { DayArc } from '../components/DayArc';
+import { FastToday } from '../components/FastToday';
 import { InstallCard } from '../components/InstallCard';
 import { PlaceBar } from '../components/PlaceBar';
 import { PrayerList } from '../components/PrayerList';
-import { Progress, Section } from '../components/ui';
+import { Skyline, Stars } from '../components/Sky';
+import { Empty, Progress, Ring, Section, type Tone } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useWorship } from '../context/WorshipContext';
@@ -21,19 +24,20 @@ import { useStored, userKey } from '../lib/storage';
 import { categoryProgress, dayStreak } from '../services/azkar';
 import { formatHijri, toHijri } from '../services/hijri';
 import { upcomingDates } from '../services/islamicDates';
-import { findNextPrayer, PRAYERS } from '../services/prayerTimes';
+import { findNextPrayer, PRAYERS, skyAt } from '../services/prayerTimes';
 import { surahInfo } from '../services/quran';
 import { fetchWeather, type Weather } from '../services/weather';
 
-const ACTIONS: Array<{ label: MessageKey; icon: LucideIcon; tab: Tab; params?: Params }> = [
-  { label: 'action.readQuran', icon: BookOpen, tab: 'quran' },
-  { label: 'action.listen', icon: Headphones, tab: 'quran', params: { surah: 1, play: 1 } },
-  { label: 'action.morning', icon: Sunrise, tab: 'azkar', params: { category: 'morning' } },
-  { label: 'action.evening', icon: Moon, tab: 'azkar', params: { category: 'evening' } },
-  { label: 'action.qibla', icon: Compass, tab: 'prayer', params: { view: 'qibla' } },
-  { label: 'action.ask', icon: MessageCircle, tab: 'chat' },
-  { label: 'nav.ramadan', icon: MoonStar, tab: 'ramadan' },
-  { label: 'nav.calendar', icon: CalendarDays, tab: 'calendar' }
+const ACTIONS: Array<{ label: MessageKey; icon: LucideIcon; tone: Tone; tab: Tab; params?: Params }> = [
+  { label: 'action.readQuran', icon: BookOpen, tone: 'success', tab: 'quran' },
+  { label: 'action.listen', icon: Headphones, tone: 'aurora', tab: 'quran', params: { surah: 1, play: 1 } },
+  { label: 'action.morning', icon: Sunrise, tone: 'gold', tab: 'azkar', params: { category: 'morning' } },
+  { label: 'action.evening', icon: Moon, tone: 'violet', tab: 'azkar', params: { category: 'evening' } },
+  { label: 'home.prayerTimes', icon: Clock, tone: 'sapphire', tab: 'prayer' },
+  { label: 'action.qibla', icon: Compass, tone: 'rose', tab: 'prayer', params: { view: 'qibla' } },
+  { label: 'action.ask', icon: MessageCircle, tone: 'violet', tab: 'chat' },
+  { label: 'nav.ramadan', icon: MoonStar, tone: 'gold', tab: 'ramadan' },
+  { label: 'nav.calendar', icon: CalendarDays, tone: 'rose', tab: 'calendar' }
 ];
 
 function greetingKey(hour: number): MessageKey {
@@ -65,12 +69,15 @@ function Hero() {
   const clock = wallClock(now, schedule.timeZone);
   const next = schedule.today && findNextPrayer(schedule.today, schedule.tomorrow, clock.seconds);
   const name = user.email.split('@')[0];
+  const sky = schedule.today ? skyAt(schedule.today, clock.seconds) : 'day';
 
   return (
-    <section className="hero p-5 sm:p-7">
+    <section className="hero p-5 sm:p-7" data-sky={sky}>
+      {sky !== 'day' && <Stars />}
+      <Skyline />
       <div className="grid gap-6 md:grid-cols-[1fr_1.15fr] md:items-center">
         <div className="min-w-0">
-          <p className="font-semibold text-gold">{t('greeting.salam')}</p>
+          <p className="font-semibold">{t('greeting.salam')}</p>
           <h1 className="mt-1 text-2xl font-bold break-words sm:text-3xl">{t(greetingKey(Math.floor(clock.seconds / 3600)), { name })}</h1>
           <p className="mt-2 text-sm">
             {formatDate(schedule.todayKey, language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -87,7 +94,7 @@ function Hero() {
                 <span className="block text-sm">{t(next.tomorrow ? 'prayer.nextTomorrow' : 'prayer.nextIs')}</span>
                 <span className="text-xl font-bold">{t(`prayer.${next.name}`)} · {formatTime(next.time, language, prefs.hour12)}</span>
               </p>
-              <p className="tabular text-3xl font-bold text-aurora sm:text-4xl" role="timer" aria-label={t('prayer.countdown')} dir="ltr">
+              <p className="tabular text-4xl font-bold text-aurora sm:text-5xl" role="timer" aria-label={t('prayer.countdown')} dir="ltr">
                 {formatCountdown(next.secondsLeft)}
               </p>
             </div>
@@ -103,27 +110,32 @@ function Today() {
   const { t } = useI18n();
   const { profile } = useAuth();
   const { schedule, prayers, prayersFailed, azkar } = useWorship();
+  const { prefs: { ramadanTools } } = usePreferences();
   const record = prayers[schedule.todayKey];
   const prayed = PRAYERS.filter((p) => record?.[p]).length;
   const morning = categoryProgress(azkar, 'morning');
   const evening = categoryProgress(azkar, 'evening');
   const rows = [
-    { label: t('home.prayersMarked'), value: prayed, max: 5 },
-    { label: t('action.morning'), value: morning.done, max: morning.total },
-    { label: t('action.evening'), value: evening.done, max: evening.total }
+    { to: 'prayer' as const, tone: 'sapphire' as const, label: t('home.prayersMarked'), value: prayed, max: 5 },
+    { to: 'azkar' as const, params: { category: 'morning' }, tone: 'gold' as const, label: t('action.morning'), value: morning.done, max: morning.total },
+    { to: 'azkar' as const, params: { category: 'evening' }, tone: 'violet' as const, label: t('action.evening'), value: evening.done, max: evening.total }
   ];
   return (
-    <Section title={t('home.today')}>
+    <Section title={t('home.today')} icon={ListChecks} tone="aurora">
       <div className="space-y-4">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <div className="mb-1.5 flex justify-between text-sm font-semibold"><span>{row.label}</span><span className="tabular">{row.value}/{row.max}</span></div>
-            <Progress value={row.value} max={row.max} label={row.label} />
-          </div>
-        ))}
-        <dl className="grid grid-cols-2 gap-3 border-t border-line pt-4">
-          <div><dt className="text-sm text-muted">{t('home.appStreak')}</dt><dd className="text-xl font-bold">{profile ? t('common.days', { count: profile.streak }) : '…'}</dd></div>
-          <div><dt className="text-sm text-muted">{t('home.azkarStreak')}</dt><dd className="text-xl font-bold">{t('common.days', { count: dayStreak(azkar.days) })}</dd></div>
+        <ul className="grid grid-cols-3 gap-2">
+          {rows.map((row) => (
+            <li key={row.label}>
+              <Link to={row.to} params={row.params} className="flex h-full flex-col items-center gap-2 rounded-xl p-1 text-center text-sm font-semibold hover:bg-raised/50">
+                <Ring tone={row.tone} value={row.value} max={row.max} label={row.label}>{row.value}/{row.max}</Ring>{row.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {ramadanTools && <FastToday />}
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="tile"><dt className="text-sm text-muted">{t('home.appStreak')}</dt><dd className="mt-1 flex items-center gap-2 text-xl font-bold"><Flame size={20} className="text-gold" aria-hidden />{profile ? t('common.days', { count: profile.streak }) : '…'}</dd></div>
+          <div className="tile"><dt className="text-sm text-muted">{t('home.azkarStreak')}</dt><dd className="mt-1 flex items-center gap-2 text-xl font-bold"><Flame size={20} className="text-gold" aria-hidden />{t('common.days', { count: dayStreak(azkar.days) })}</dd></div>
         </dl>
         <p className="text-sm text-muted">{t(prayersFailed ? 'home.trackedOffline' : 'home.trackedNote')}</p>
       </div>
@@ -136,10 +148,11 @@ function ContinueReading() {
   const { lastRead } = useWorship();
   const surah = lastRead && surahInfo(lastRead.surah);
   return (
-    <Section title={t('home.continue')}>
+    <Section title={t('home.continue')} icon={BookOpen} tone="success">
+      {surah && <div className="mb-3"><Progress value={lastRead.ayah} max={surah.ayahs} label={surah.latin} /></div>}
       <p className="mb-4">{surah ? `${surah.latin} · ${t('quran.ayahOf', { ayah: lastRead.ayah, total: surah.ayahs })}` : t('home.notStarted')}</p>
       <Link to="quran" params={lastRead ? { surah: lastRead.surah, ayah: lastRead.ayah } : { surah: 1 }}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-on-primary">
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl btn-primary px-4 font-semibold text-on-primary">
         <BookOpen size={18} aria-hidden />{t(surah ? 'home.resume' : 'home.start')}
       </Link>
     </Section>
@@ -147,7 +160,7 @@ function ContinueReading() {
 }
 
 function DailyWords() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { user } = useAuth();
   const { schedule: { todayKey } } = useWorship();
   const day = Math.floor(fromKey(todayKey).getTime() / 86_400_000);
@@ -155,28 +168,30 @@ function DailyWords() {
   const hadith = dailyHadith[day % dailyHadith.length];
   const [notes, setNotes] = useStored<Record<string, string>>(userKey(user.id, 'reflections'), {});
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Section title={t('home.verse')} action={
-        <Link to="quran" params={{ surah: verse.surah, ayah: verse.ayah }} className="inline-flex min-h-11 items-center font-semibold text-aurora">{surahInfo(verse.surah).latin} {verse.surah}:{verse.ayah}</Link>
-      }>
-        <p lang="ar" className="quran-text text-2xl">{verse.arabic}</p>
-        <p lang="en" dir="ltr" className="mt-3">{verse.english}</p>
-      </Section>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-        <Section title={t('home.hadith')} action={<span className="text-sm font-semibold text-gold">{hadith.grade}</span>}>
-          <p lang="en" dir="ltr">{hadith.english}</p>
-          <p className="mt-2 text-sm text-muted">
-            {hadith.narrator} ·{' '}
-            <a href={hadith.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-aurora">{hadith.source}<ExternalLink size={14} aria-hidden /></a>
-          </p>
+        <Section title={t('home.verse')} icon={Quote} tone="gold" action={
+          <Link to="quran" params={{ surah: verse.surah, ayah: verse.ayah }} className="inline-flex min-h-11 items-center font-semibold text-aurora">{surahInfo(verse.surah).latin} {verse.surah}:{verse.ayah}</Link>
+        }>
+          <p lang="ar" className="quran-text text-2xl sm:text-3xl">{verse.arabic}</p>
+          {language !== 'ar' && <p lang={language} className="mt-3">{language === 'am' ? verse.amharic : verse.english}</p>}
         </Section>
-        <Section title={t('home.reflection')}>
+        <Section title={t('home.reflection')} icon={PenLine} tone="rose">
           <label htmlFor="reflection" className="mb-2 block text-sm text-muted">{t('home.reflectionPrompt')}</label>
           <textarea id="reflection" rows={3} maxLength={1000} className="field" value={notes[todayKey] ?? ''}
             onChange={(e) => setNotes((all) => ({ ...all, [todayKey]: e.target.value }))} />
           <p className="mt-1 text-sm text-muted">{t('common.onDevice')}</p>
         </Section>
       </div>
+      <Section title={t('home.hadith')} icon={ScrollText} tone="violet" action={<span className="text-sm font-semibold text-gold">{hadith.grade}</span>}>
+        <p lang="ar" dir="rtl" className="font-arabic text-xl leading-loose">{hadith.arabic}</p>
+        {language !== 'ar' && <p lang={language} className="mt-3">{language === 'am' ? hadith.amharic : hadith.english}</p>}
+        {language === 'am' && <p className="mt-2 text-sm text-muted">{t('common.draftTranslation')}</p>}
+        <p className="mt-2 text-sm text-muted">
+          {hadith.narrator} ·{' '}
+          <a href={hadith.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-aurora">{hadith.source}<ExternalLink size={14} aria-hidden /></a>
+        </p>
+      </Section>
     </div>
   );
 }
@@ -194,12 +209,12 @@ function RecentActivity() {
   for (const day of azkar.days.slice(-3)) items.push({ at: `${day}T12:00:00`, icon: HandHeart, text: t('activity.azkar') });
   items.sort((a, b) => b.at.slice(0, 10).localeCompare(a.at.slice(0, 10)));
   return (
-    <Section title={t('home.recent')}>
-      {items.length === 0 ? <p className="text-muted">{t('home.noActivity')}</p> : (
+    <Section title={t('home.recent')} icon={History} tone="aurora">
+      {items.length === 0 ? <Empty icon={History} title={t('home.noActivity')} /> : (
         <ul className="space-y-3">
           {items.slice(0, 5).map((item, i) => (
             <li key={i} className="flex items-center gap-3">
-              <item.icon size={18} className="shrink-0 text-aurora" aria-hidden />
+              <span className="badge size-9"><item.icon size={18} aria-hidden /></span>
               <span className="min-w-0 flex-1">{item.text}</span>
               <span className="shrink-0 text-sm text-muted">{formatDate(toKey(new Date(item.at)), language, { day: 'numeric', month: 'short' })}</span>
             </li>
@@ -215,14 +230,14 @@ function Upcoming() {
   const { prefs } = usePreferences();
   const { schedule: { todayKey } } = useWorship();
   return (
-    <Section title={t('home.upcoming')} action={<Link to="calendar" className="inline-flex min-h-11 items-center font-semibold text-aurora">{t('nav.calendar')}</Link>}>
+    <Section title={t('home.upcoming')} icon={CalendarHeart} tone="rose" action={<Link to="calendar" className="inline-flex min-h-11 items-center font-semibold text-aurora">{t('nav.calendar')}</Link>}>
       <ul className="space-y-3">
         {upcomingDates(todayKey, 3, prefs.hijriAdjust).map(({ date, event }) => {
           const days = daysBetween(todayKey, date);
           return (
             <li key={event.id} className="flex items-center justify-between gap-3">
               <span><span className="font-semibold">{t(`event.${event.id}`)}</span><span className="block text-sm text-muted">{formatDate(date, language, { day: 'numeric', month: 'long' })}</span></span>
-              <span className="shrink-0 text-sm font-semibold text-gold">{days === 0 ? t('common.today') : t('common.inDays', { count: days })}</span>
+              <span className="shrink-0 rounded-full border border-gold/40 px-3 py-1 text-sm font-semibold text-gold">{days === 0 ? t('common.today') : t('common.inDays', { count: days })}</span>
             </li>
           );
         })}
@@ -239,19 +254,19 @@ export default function HomePage() {
   const clock = wallClock(useNow(30_000), schedule.timeZone);
   const actions = prefs.ramadanTools ? ACTIONS : ACTIONS.filter((a) => a.tab !== 'ramadan');
   return (
-    <div className="space-y-4">
+    <div className="stagger space-y-4">
       <Hero />
       <InstallCard />
-      <nav aria-label={t('home.quick')} className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <nav aria-label={t('home.quick')} className="grid grid-cols-3 gap-2 lg:grid-cols-9">
         {actions.map((action) => (
           <Link key={action.label} to={action.tab} params={action.params}
-            className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-2 text-center text-sm font-semibold transition hover:border-aurora">
-            <action.icon size={22} className="text-aurora" aria-hidden />{t(action.label)}
+            className={`flex min-h-20 flex-col items-center justify-center gap-2 card lift p-2 py-3 text-center text-sm font-semibold tone-${action.tone}`}>
+            <span className="badge badge-solid size-11"><action.icon size={22} aria-hidden /></span>{t(action.label)}
           </Link>
         ))}
       </nav>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title={t('home.prayerTimes')}><PlaceBar /><PrayerList secondsNow={clock.seconds} /></Section>
+        <Section title={t('home.prayerTimes')} icon={Clock} tone="sapphire"><PlaceBar /><PrayerList secondsNow={clock.seconds} /></Section>
         <div className="space-y-4"><Today /><ContinueReading /></div>
       </div>
       <DailyWords />

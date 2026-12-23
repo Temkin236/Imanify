@@ -107,6 +107,20 @@ export interface NextPrayer {
   tomorrow: boolean;
 }
 
+export type Sky = 'night' | 'dawn' | 'day' | 'dusk';
+
+/** Dawn runs from Fajr to sunrise, and dusk from Maghrib to Isha. */
+export function skyAt(times: DayTimes, seconds: number): Sky {
+  const isha = toSeconds(times.isha);
+  // In high summer Isha can fall after midnight.
+  const lateIsha = isha < toSeconds(times.fajr);
+  if (lateIsha && seconds < isha) return 'dusk';
+  if (seconds < toSeconds(times.fajr)) return 'night';
+  if (seconds < toSeconds(times.sunrise)) return 'dawn';
+  if (seconds < toSeconds(times.maghrib)) return 'day';
+  return lateIsha || seconds < isha ? 'dusk' : 'night';
+}
+
 export function findNextPrayer(today: DayTimes, tomorrow: DayTimes | null, secondsNow: number): NextPrayer | null {
   for (const name of PRAYERS) {
     const at = toSeconds(today[name]);

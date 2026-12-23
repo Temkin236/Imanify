@@ -8,6 +8,7 @@ import { useWorship } from '../../context/WorshipContext';
 import { useI18n } from '../../i18n';
 import { hrefFor, Link, useRouter } from '../../lib/router';
 import { fetchSurah, isAyah, surahInfo, type Ayah } from '../../services/quran';
+import { Skyline, Stars } from '../Sky';
 import { Button, Choice, Dialog, IconButton, Loading, Notice, useFeedback } from '../ui';
 import { useAyahAudio, type Repeat as RepeatMode } from './useAyahAudio';
 
@@ -119,8 +120,10 @@ export function SurahReader({ surahId, startAyah, startPlaying }: {
           <Link to="quran" className="inline-flex min-h-11 items-center gap-2 font-semibold text-aurora"><ArrowLeft size={18} className="rtl:-scale-x-100" aria-hidden />{t('quran.allSurahs')}</Link>
           <IconButton label={t(focused ? 'quran.showTools' : 'quran.focus')} icon={focused ? Minimize2 : Maximize2} active={focused} onClick={() => setFocused(!focused)} />
         </div>
-        <div className="hero mt-2 p-5 text-center">
-          <p lang="ar" className="font-arabic text-3xl">{surah.name}</p>
+        <div className="hero mt-2 p-6 pb-8 text-center">
+          <Stars />
+          <Skyline />
+          <p lang="ar" className="font-arabic text-4xl">{surah.name}</p>
           <h1 className="mt-2 text-2xl font-bold">{surahId}. {surah.latin}</h1>
           <p className="text-sm">{surah.meaning} · {t(surah.type === 'meccan' ? 'quran.meccan' : 'quran.medinan')} · {t('quran.ayahs', { count: surah.ayahs })}</p>
         </div>
@@ -186,7 +189,7 @@ export function SurahReader({ surahId, startAyah, startPlaying }: {
             <span className="tabular min-w-0 flex-1 truncate ps-2 text-sm font-semibold">{audio.current ? `${surah.latin} ${audio.current}` : 'Mishary Alafasy'}</span>
             <IconButton label={t('quran.previous')} icon={SkipBack} className="rtl:-scale-x-100" disabled={(audio.current ?? 1) <= 1} onClick={() => audio.play(audio.current! - 1)} />
             <button type="button" onClick={audio.toggle} aria-label={t(audio.state === 'playing' ? 'quran.pause' : 'quran.play')}
-              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+              className="flex size-12 shrink-0 items-center justify-center rounded-full btn-primary text-on-primary">
               {audio.state === 'loading' ? <Loader2 className="animate-spin" aria-hidden /> : audio.state === 'playing' ? <Pause aria-hidden /> : <Play aria-hidden />}
             </button>
             <IconButton label={t('quran.next')} icon={SkipForward} className="rtl:-scale-x-100" disabled={(audio.current ?? 0) >= surah.ayahs} onClick={() => audio.play((audio.current ?? 0) + 1)} />
