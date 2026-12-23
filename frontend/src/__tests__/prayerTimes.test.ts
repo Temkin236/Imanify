@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toSeconds } from '../lib/dates';
-import { cachedMonth, calculateDay, fetchMonth, findNextPrayer, type DayTimes } from '../services/prayerTimes';
+import { cachedMonth, calculateDay, fetchMonth, findNextPrayer, skyAt, type DayTimes } from '../services/prayerTimes';
 import { qiblaFrom, turnTo } from '../services/qibla';
 import type { Place } from '../types';
 
@@ -22,6 +22,17 @@ describe('next prayer', () => {
   it('handles an Isha that falls after midnight', () => {
     expect(findNextPrayer({ ...DAY, maghrib: '22:10', isha: '00:20' }, DAY, at('23:20')))
       .toMatchObject({ name: 'isha', secondsLeft: 3600 });
+  });
+});
+
+describe('the sky on the home screen', () => {
+  it('changes at Fajr, sunrise, Maghrib and Isha', () => {
+    expect(['05:16', '05:17', '06:34', '18:12', '18:13', '19:25'].map((time) => skyAt(DAY, at(time)))).toEqual(['night', 'dawn', 'day', 'day', 'dusk', 'night']);
+  });
+
+  it('stays at dusk until an Isha after midnight', () => {
+    const summer = { ...DAY, fajr: '02:40', sunrise: '04:10', maghrib: '22:10', isha: '00:20' };
+    expect(['23:59', '00:19', '00:20', '02:40'].map((time) => skyAt(summer, at(time)))).toEqual(['dusk', 'dusk', 'night', 'dawn']);
   });
 });
 

@@ -30,7 +30,7 @@ export function PrayerList({ secondsNow }: { secondsNow: number }) {
         const isNext = !next?.tomorrow && next?.name === name;
         const done = name !== 'sunrise' && Boolean(record?.[name]);
         return (
-          <li key={name} className="flex min-h-14 items-center gap-3">
+          <li key={name} className={`flex min-h-14 items-center gap-3 ${isNext ? '-mx-2 rounded-xl bg-raised/70 px-2' : ''}`}>
             <Icon size={20} className={`shrink-0 ${isNext ? 'text-aurora' : 'text-muted'}`} aria-hidden />
             <span className={`flex-1 font-semibold ${name === 'sunrise' ? 'text-muted' : ''}`}>
               {t(`prayer.${name}`)}

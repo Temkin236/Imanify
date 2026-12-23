@@ -21,6 +21,9 @@
   --danger: #f59aa2;
   --hero-from: #0f4a50;
   --hero-to: #11294a;
+  --glow: 0.2;
+  --moon: #eee6cf;
+  --moon-shade: #d8ccab;
   --shadow: 0 18px 40px -24px rgb(0 0 0 / 0.65);
 }
 
@@ -43,8 +46,19 @@
   --danger: #b02d3c;
   --hero-from: #cfeeea;
   --hero-to: #dbe6fb;
+  --glow: 0.1;
+  --moon: #fffaf0;
+  --moon-shade: #e9dcc0;
   --shadow: 0 18px 40px -28px rgb(11 37 48 / 0.35);
 }
+
+/* The hero follows the sky between the prayer times. Text on it keeps a contrast of at least 4.5. */
+[data-sky="dawn"] { --hero-from: #41345c; --hero-to: #12474f; }
+[data-sky="dusk"] { --hero-from: #54304a; --hero-to: #17304f; }
+[data-sky="night"] { --hero-from: #0c2a40; --hero-to: #1d1f4c; }
+[data-theme="light"] [data-sky="dawn"] { --hero-from: #fdebe0; --hero-to: #daf0ee; }
+[data-theme="light"] [data-sky="dusk"] { --hero-from: #fbe6d8; --hero-to: #e6e0f8; }
+[data-theme="light"] [data-sky="night"] { --hero-from: #dbe6f8; --hero-to: #e2dff8; }
 
 @theme inline {
   --color-*: initial;
@@ -140,12 +154,96 @@
   }
 
   .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 1.5rem;
     background:
       radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--violet) 22%, transparent), transparent 60%),
       linear-gradient(120deg, var(--hero-from), var(--hero-to));
     box-shadow: var(--shadow);
+  }
+
+  /* Two bands of northern light that drift behind the text. */
+  .hero::before,
+  .hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -40% -20%;
+    pointer-events: none;
+    opacity: var(--glow);
+    background: radial-gradient(40% 30% at 30% 40%, var(--aurora), transparent 70%);
+    animation: drift 26s ease-in-out infinite alternate;
+  }
+
+  .hero::after {
+    background: radial-gradient(35% 28% at 75% 60%, var(--violet), transparent 70%);
+    animation-duration: 34s;
+    animation-direction: alternate-reverse;
+  }
+
+  .stars {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--ink);
+  }
+
+  .stars circle {
+    animation: breathe 4s ease-in-out infinite;
+  }
+
+  .tile {
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, var(--raised) 60%, transparent);
+    padding: 0.75rem;
+  }
+
+  .badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    color: var(--aurora);
+  }
+
+  .card-feature {
+    background:
+      radial-gradient(70% 60% at 100% 0%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 70%),
+      var(--surface);
+  }
+
+  .lift {
+    transition: transform 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  .lift:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(-3px);
+      border-color: var(--aurora);
+    }
+  }
+
+  .stagger > * {
+    animation: rise 380ms ease-out backwards;
+  }
+
+  .stagger > :nth-child(2) { animation-delay: 60ms; }
+  .stagger > :nth-child(3) { animation-delay: 120ms; }
+  .stagger > :nth-child(n + 4) { animation-delay: 180ms; }
+
+  .pop {
+    animation: pop 320ms ease-out;
   }
 
   .quran-text {
@@ -175,14 +273,6 @@
 
   .page-in {
     animation: rise 220ms ease-out;
-  }
-
-  .scroll-row {
-    display: flex;
-    gap: 0.5rem;
-    overflow-x: auto;
-    padding-block: 0.25rem;
-    scrollbar-width: none;
   }
 
   dialog.sheet {
@@ -223,9 +313,20 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
+@keyframes drift {
+  from { transform: translate3d(-6%, -4%, 0) rotate(-4deg); }
+  to { transform: translate3d(8%, 6%, 0) rotate(5deg); }
+}
+
+@keyframes pop {
+  from { transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
@@ -236,6 +337,7 @@
 [data-reduce-motion] *::before,
 [data-reduce-motion] *::after {
   animation-duration: 1ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 1ms !important;
   scroll-behavior: auto !important;
