@@ -53,7 +53,7 @@ export function AccountSettings() {
   };
 
   return (
-    <Section title={t('account.title')} icon={CircleUser}>
+    <Section title={t('account.title')} icon={CircleUser} tone="rose">
       <p className="mb-3 text-muted">{t('account.signedInAs')} <bdi className="font-semibold text-ink">{user.email}</bdi></p>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setOpen('password')}><KeyRound size={18} aria-hidden />{t('account.changePassword')}</Button>

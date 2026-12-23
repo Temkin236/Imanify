@@ -4,7 +4,7 @@ import { CharityView } from '../components/ramadan/CharityView';
 import { FastingView } from '../components/ramadan/FastingView';
 import { LaylatulQadrView } from '../components/ramadan/LaylatulQadrView';
 import { NightPrayerView } from '../components/ramadan/NightPrayerView';
-import { MoonPhase, Stars } from '../components/Sky';
+import { MoonPhase, Skyline, Stars } from '../components/Sky';
 import { Choice, PageHeader, Progress } from '../components/ui';
 import { usePreferences } from '../context/PreferencesContext';
 import { useWorship } from '../context/WorshipContext';
@@ -57,6 +57,7 @@ function Hero() {
   return (
     <div className="hero mb-4 flex items-center gap-4 p-5 sm:gap-6 sm:p-7" data-sky="night">
       <Stars />
+      <Skyline />
       <MoonPhase day={hijri.day} />
       <div className="min-w-0 flex-1">
         {isRamadan ? <>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Check, CircleAlert, ExternalLink, Flame, RotateCcw, Search, Volume2 } from 'lucide-react';
-import { Button, Choice, Empty, IconButton, PageHeader, Ring, useFeedback } from '../components/ui';
+import { Button, Choice, Empty, IconButton, PageHeader, Ring, useFeedback, type Tone } from '../components/ui';
+import { Stars } from '../components/Sky';
 import { useWorship } from '../context/WorshipContext';
 import { AZKAR } from '../data/azkarData';
 import azkarQuran from '../data/azkarQuran.json';
@@ -11,6 +12,9 @@ import { azkarTitle, categoryProgress, countOne, dayStreak, forToday, resetItems
 import type { AzkarItem, Language, VerseText } from '../types';
 
 const CATEGORIES: Array<AzkarItem['category']> = ['morning', 'evening', 'after_prayer', 'sleep', 'daily', 'protection', 'ramadan'];
+const TONES: Record<AzkarItem['category'], Tone> = {
+  morning: 'gold', evening: 'violet', after_prayer: 'aurora', sleep: 'sapphire', daily: 'success', protection: 'rose', ramadan: 'gold'
+};
 const QURAN_TEXT = azkarQuran as Record<string, VerseText[]>;
 
 export default function AzkarPage() {
@@ -47,8 +51,9 @@ export default function AzkarPage() {
       {!query.trim() && <>
         <Choice label={t('azkar.category')} value={category} options={CATEGORIES.map((c) => ({ value: c, label: t(`azkar.${c}`) }))}
           onChange={(next) => navigate('azkar', { category: next }, { replace: true })} />
-        <div className={`hero my-3 flex items-center gap-4 p-4 ${finished ? 'border-gold' : ''}`} data-sky={category === 'morning' ? 'dawn' : 'night'}>
-          <Ring value={progress.done} max={progress.total} label={t(`azkar.${category}`)} size={64}>
+        <div className={`hero my-3 flex items-center gap-4 p-4 ${finished ? 'finished' : ''}`} data-sky={category === 'morning' ? 'dawn' : 'night'}>
+          <Stars />
+          <Ring tone={TONES[category]} value={progress.done} max={progress.total} label={t(`azkar.${category}`)} size={64}>
             {finished ? <Check size={26} className="pop text-gold" aria-hidden /> : progress.done}
           </Ring>
           <div className="min-w-0 flex-1">
@@ -102,10 +107,10 @@ function Dhikr({ item, count, language, onCount, onReset }: {
   };
 
   return (
-    <li id={`dhikr-${item.id}`} className={`card p-4 sm:p-5 ${done ? 'border-primary' : ''}`}>
+    <li id={`dhikr-${item.id}`} className={`card tone-${TONES[item.category]} p-4 sm:p-5 ${done ? 'border-gold' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 pt-2 text-lg font-bold">
-          {done && <span className="pop inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"><Check size={14} strokeWidth={3} aria-hidden /></span>}
+          {done && <span className="pop inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-gold text-(--on-tone)"><Check size={14} strokeWidth={3} aria-hidden /></span>}
           {title}
         </h2>
         {/* A synthetic voice must not read Quran, so passages link to the recitation instead. */}
@@ -139,7 +144,7 @@ function Dhikr({ item, count, language, onCount, onReset }: {
 
       {item.count > 1 && !done && (
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
-          <div className="h-full rounded-full bg-gold transition-[width] duration-300" style={{ width: `${(count / item.count) * 100}%` }} />
+          <div className="h-full rounded-full bg-tone transition-[width] duration-300" style={{ width: `${(count / item.count) * 100}%` }} />
         </div>
       )}
       <div className="mt-2 flex items-center gap-2">

@@ -15,7 +15,7 @@ import { SourceLink } from '../SourceLink';
 import { Button, IconButton, Notice, Progress, Section, useFeedback } from '../ui';
 
 const TONE: Record<FastStatus, string> = {
-  fasted: 'bg-primary text-on-primary border-primary',
+  fasted: 'btn-primary text-on-primary border-primary',
   missed: 'border-danger text-danger',
   excused: 'border-violet text-violet'
 };
@@ -78,7 +78,7 @@ export function FastingView() {
   return (
     <>
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Section title={t('ramadan.fasting')} icon={CalendarCheck}>
+        <Section title={t('ramadan.fasting')} icon={CalendarCheck} tone="gold">
           <div className="mb-2 flex items-center">
             <IconButton label={t('calendar.previous')} icon={ChevronLeft} className="rtl:-scale-x-100" onClick={() => show(hijriMonthStart(addDays(start, -1), adjust))} />
             <p className="min-w-0 flex-1 text-center font-bold" aria-live="polite">{title}</p>
@@ -121,7 +121,7 @@ export function FastingView() {
         </Section>
 
         <div className="space-y-4">
-          <Section title={t('ramadan.times')} icon={Clock}>
+          <Section title={t('ramadan.times')} icon={Clock} tone="rose">
             <PlaceBar />
             {times ? (
               <dl className="grid grid-cols-2 gap-3">
@@ -131,7 +131,7 @@ export function FastingView() {
             ) : schedule.status === 'error' && <Notice kind="error" onRetry={schedule.retry}>{t('prayer.unavailable')}</Notice>}
           </Section>
 
-          <Section title={t('ramadan.goals')} icon={Target}>
+          <Section title={t('ramadan.goals')} icon={Target} tone="success">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="font-semibold">{t('ramadan.pages')} <span className="tabular text-muted">{pages}/{log.pageGoal}</span></p>
               <div className="flex">
@@ -151,7 +151,7 @@ export function FastingView() {
         </div>
       </div>
 
-      <Section title={`${t('ramadan.summary')} · ${title}`} icon={ChartNoAxesColumn} className="mt-4">
+      <Section title={`${t('ramadan.summary')} · ${title}`} icon={ChartNoAxesColumn} tone="violet" className="mt-4">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {summary.map(([label, value]) => <div key={label} className="tile last:odd:col-span-2 sm:last:odd:col-span-1"><dt className="text-sm text-muted">{t(label)}</dt><dd className="mt-1 text-2xl font-bold">{value}</dd></div>)}
         </dl>

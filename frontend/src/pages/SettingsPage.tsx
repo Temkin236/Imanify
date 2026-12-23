@@ -1,4 +1,4 @@
-import { BellRing, Bug, Clock, Languages, MapPin, MessageCircle, Palette, ShieldCheck, Smartphone, Trash2, UserRound } from 'lucide-react';
+import { BellRing, Bug, Clock, Languages, MapPin, MessageCircle, Palette, Settings, ShieldCheck, Smartphone, Trash2, UserRound } from 'lucide-react';
 import { AccountSettings } from '../components/AccountSettings';
 import { InstallButton } from '../components/InstallButton';
 import { PlaceBar } from '../components/PlaceBar';
@@ -37,10 +37,10 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.settings')} />
+      <PageHeader title={t('nav.settings')} icon={Settings} tone="sapphire" />
       <div className="stagger grid items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <Section title={t('settings.look')} icon={Palette}>
+          <Section title={t('settings.look')} icon={Palette} tone="violet">
             <Switch label={t('settings.light')} hint={t('settings.lightHint')} checked={theme === 'light'} onChange={toggleTheme} />
             <div className="border-t border-line py-3">
               <p className="mb-1 font-semibold">{t('settings.textSize')}</p>
@@ -50,7 +50,7 @@ export default function SettingsPage() {
             <div className="border-t border-line"><Switch label={t('settings.motion')} hint={t('settings.motionHint')} checked={prefs.reduceMotion} onChange={(reduceMotion) => update({ reduceMotion })} /></div>
           </Section>
 
-          <Section title={t('settings.languages')} icon={Languages}>
+          <Section title={t('settings.languages')} icon={Languages} tone="aurora">
             <p className="mb-1 font-semibold">{t('settings.language')}</p>
             <Choice label={t('settings.language')} value={prefs.language} options={LANGUAGES} onChange={(next) => update({ language: next })} />
             <p className="mt-3 mb-1 font-semibold">{t('quran.translation')}</p>
@@ -58,7 +58,7 @@ export default function SettingsPage() {
               options={[{ value: 'en', label: 'English' }, { value: 'am', label: 'አማርኛ' }, { value: 'both', label: t('quran.both') }, { value: 'none', label: t('quran.arabicOnly') }]} />
           </Section>
 
-          <Section title={t('prayer.settings')} icon={Clock}>
+          <Section title={t('prayer.settings')} icon={Clock} tone="sapphire">
             <PlaceBar />
             <PrayerMethod />
             <div className="mt-3 border-t border-line"><Switch label={t('settings.hour12')} checked={prefs.hour12} onChange={(hour12) => update({ hour12 })} /></div>
@@ -72,7 +72,7 @@ export default function SettingsPage() {
 
         </div>
         <div className="min-w-0 space-y-4">
-          <Section title={t('settings.app')} icon={BellRing}>
+          <Section title={t('settings.app')} icon={BellRing} tone="gold">
             {reminders.supported
               ? <Switch label={t('settings.reminders')} hint={t('reminder.limit')} checked={reminders.on} onChange={() => void reminders.toggle()} />
               : <Notice>{t('reminder.unsupported')}</Notice>}
@@ -82,9 +82,9 @@ export default function SettingsPage() {
 
           <AccountSettings />
 
-          <Section title={t('settings.privacy')} icon={ShieldCheck}>
+          <Section title={t('settings.privacy')} icon={ShieldCheck} tone="success">
             <ul className="space-y-3">
-              {PRIVACY.map(([key, Icon]) => <li key={key} className="flex items-start gap-3"><Icon size={18} className="mt-1 shrink-0 text-aurora" aria-hidden /><span className="min-w-0">{t(key)}</span></li>)}
+              {PRIVACY.map(([key, Icon]) => <li key={key} className="flex items-start gap-3"><Icon size={18} className="mt-1 shrink-0 text-tone" aria-hidden /><span className="min-w-0">{t(key)}</span></li>)}
             </ul>
             <div className="mt-4 border-t border-line pt-4">
               <Button variant="danger" onClick={() => void clearDevice()}><Trash2 size={18} aria-hidden />{t('settings.clear')}</Button>
